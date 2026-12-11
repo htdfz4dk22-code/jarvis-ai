@@ -1,0 +1,78 @@
+# JARVIS AI
+
+Assistant personnel vocal (macOS) : parole → LLM → outils système, avec deux instances DeepSeek coordonnées.
+
+## Démarrage
+
+```bash
+cd ~/Projects/jarvis-ai
+npm install
+cp .env.example .env   # puis mettre DEEPSEEK_API_KEY
+npm start              # http://localhost:7788 (port suivant si occupe)
+```
+
+Ouvre `http://localhost:7777` dans **Chrome** (Web Speech API requise pour le micro).
+
+## Premiere utilisation
+
+1. Renseigner `DEEPSEEK_API_KEY` dans `.env`, relancer `npm start`.
+2. Ouvrir l URL dans Chrome, cliquer **MIC** (autoriser le micro).
+3. Dire « Jarvis » puis la demande. **LOOP** = conversation continue sans mot d activation.
+4. **CFG** : langue, voix navigateur/macOS, vitesse, personnalite, modeles, auto-approbation.
+5. **AI2** : etat des verrous, changelog, lancement du mode binome.
+
+Raccourcis : `Espace` micro, `/` champ texte, `Echap` interrompt la voix ou ferme un panneau,
+`Entree` autorise une action sensible, `Maj+Entree` la refuse.
+
+## Travailler a deux
+
+Le projet est un depot Git ordinaire : chacun clone, lance son propre JARVIS, et les deux
+postes partagent le code et les taches — pas le serveur, pas la cle API.
+
+    # poste 1 (toi)
+    git init && git add -A && git commit -m "init"
+    git remote add origin <url-du-depot-partage> && git push -u origin main
+
+    # poste 2 (ton pote)
+    git clone <url-du-depot-partage> && cd jarvis-ai
+    cp .env.example .env    # sa propre DEEPSEEK_API_KEY + JARVIS_USER=son-prenom
+    npm install && npm start
+
+Puis, a chaque session : `npm run sync` (pull --rebase, install, liste des taches, demarrage).
+
+### Regles pour ne pas se marcher dessus
+
+- `.env` et `.jarvis/` sont ignores par Git : configuration et memoire restent locales.
+- `TASKS.md` est versionne : c'est le tableau partage. JARVIS y ecrit via `task_add`, `task_done`, `task_list`.
+- Les verrous `coord_lock` protegent les fichiers pendant qu'un agent travaille ; ils sont locaux,
+  donc pour un travail a deux, annonce dans `TASKS.md` (avec ton nom) ce que tu prends.
+- Avant de commiter : `git_status` puis `git_diff` dans JARVIS, ou a la main.
+- `JARVIS_USER` dans `.env` signe tes entrees de changelog, pour distinguer qui a fait quoi.
+
+### Outils disponibles pour ca
+
+`git_status`, `git_diff`, `git_commit` (confirmation), `git_sync` (confirmation),
+`task_list`, `task_add`, `task_done`.
+
+## Architecture
+
+    web/                     UI HUD (vanilla ES modules, canvas, aucune build)
+    server/index.js          Express + WebSocket
+    server/llm/              client OpenAI-compatible, fallback, tool-calling, streaming
+    server/agents/           agentA (dev) / agentB (auditeur) + coordinateur
+    server/memory/           court terme (sessions) + long terme (faits)
+    server/tools/            outils système + gate d'approbation
+    .jarvis/                 état local : settings, clés de verrou, changelog, mailbox
+
+## Coordination des deux agents
+
+- `agentA` = développeur principal, `agentB` = architecte/auditeur.
+- Tout fichier modifié doit être verrouillé : `coord_lock` → `coord_unlock`.
+- Chaque modification est journalisée dans `.jarvis/changelog.jsonl`.
+- Messages inter-agents : `.jarvis/mailbox.jsonl`.
+- Mode "binôme" (onglet Agents) : A produit → B audite → A corrige.
+
+## Sécurité
+
+Toute action sensible (shell, écriture/suppression de fichier, lancement d'app) déclenche
+une demande de confirmation dans l'UI. Rien ne s'exécute sans validation explicite.

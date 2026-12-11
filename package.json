@@ -1,0 +1,20 @@
+{
+  "name": "jarvis-ai",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "JARVIS - assistant personnel vocal, dual-DeepSeek, controle macOS",
+  "scripts": {
+    "start": "node server/index.js",
+    "dev": "node --watch server/index.js",
+    "sync": "bash scripts/sync.sh"
+  },
+  "engines": {
+    "node": ">=20.11"
+  },
+  "dependencies": {
+    "dotenv": "^16.4.5",
+    "express": "^4.21.2",
+    "ws": "^8.18.0"
+  }
+}

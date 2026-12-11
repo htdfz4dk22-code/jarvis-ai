@@ -1,0 +1,128 @@
+import 'dotenv/config';
+import fs from 'node:fs';
+import path from 'node:path';
+
+export const ROOT = path.resolve(import.meta.dirname, '..');
+export const STATE_DIR = path.join(ROOT, '.jarvis');
+export const PATHS = {
+  root: ROOT,
+  state: STATE_DIR,
+  settings: path.join(STATE_DIR, 'settings.json'),
+  sessions: path.join(STATE_DIR, 'memory', 'sessions'),
+  longterm: path.join(STATE_DIR, 'memory', 'longterm.json'),
+  profile: path.join(STATE_DIR, 'memory', 'profile.json'),
+  changelog: path.join(STATE_DIR, 'changelog.jsonl'),
+  mailbox: path.join(STATE_DIR, 'mailbox.jsonl'),
+  locks: path.join(STATE_DIR, 'locks'),
+  reviews: path.join(STATE_DIR, 'reviews'),
+};
+
+export function ensureDir(dir) {
+  fs.mkdirSync(dir, { recursive: true });
+  return dir;
+}
+
+export function readJson(file, fallback) {
+  try {
+    return JSON.parse(fs.readFileSync(file, 'utf8'));
+  } catch {
+    return fallback;
+  }
+}
+
+export function writeJson(file, value) {
+  ensureDir(path.dirname(file));
+  fs.writeFileSync(file, JSON.stringify(value, null, 2));
+  return value;
+}
+
+export function appendJsonl(file, entry) {
+  ensureDir(path.dirname(file));
+  fs.appendFileSync(file, JSON.stringify(entry) + '\n');
+}
+
+export function readJsonl(file, limit = 500) {
+  try {
+    const lines = fs.readFileSync(file, 'utf8').split('\n').filter(Boolean);
+    return lines.slice(-limit).map((l) => {
+      try { return JSON.parse(l); } catch { return null; }
+    }).filter(Boolean);
+  } catch {
+    return [];
+  }
+}
+
+export const PROVIDERS = {
+  deepseek:   { label: 'DeepSeek',      baseUrl: 'https://api.deepseek.com/v1',      apiKeyEnv: 'DEEPSEEK_API_KEY' },
+  openai:     { label: 'OpenAI',        baseUrl: 'https://api.openai.com/v1',        apiKeyEnv: 'OPENAI_API_KEY' },
+  openrouter: { label: 'OpenRouter',    baseUrl: 'https://openrouter.ai/api/v1',     apiKeyEnv: 'OPENROUTER_API_KEY' },
+  groq:       { label: 'Groq',          baseUrl: 'https://api.groq.com/openai/v1',   apiKeyEnv: 'GROQ_API_KEY' },
+  moonshot:   { label: 'Moonshot',      baseUrl: 'https://api.moonshot.ai/v1',       apiKeyEnv: 'MOONSHOT_API_KEY' },
+};
+
+export const DEFAULT_PERSONALITY = [
+  'Tu es JARVIS, l assistant personnel de Martial. Tu parles francais par defaut.',
+  'Ton : calme, precis, un peu sarcastique, jamais bavard. Phrases courtes.',
+  'Tu appelles l utilisateur "Monsieur" quand c est naturel, sans en faire trop.',
+  'Tu ne recites jamais tes propres capacites. Tu agis.',
+  'Quand une action systeme est necessaire, tu appelles l outil approprie au lieu d expliquer comment le faire.',
+  'Si une information te manque et qu elle est essentielle, pose UNE question courte.',
+].join(' ');
+
+const DEFAULTS = {
+  wakeWord: 'jarvis',
+  language: 'fr-FR',
+  personality: DEFAULT_PERSONALITY,
+  voice: { engine: 'browser', name: '', rate: 1.02, pitch: 1, volume: 1 },
+  models: [
+    { name: 'deepseek-chat',     provider: 'deepseek', model: 'deepseek-chat',     role: 'primary',  enabled: true, order: 1 },
+    { name: 'deepseek-reasoner', provider: 'deepseek', model: 'deepseek-reasoner', role: 'auditor',  enabled: true, order: 2 },
+    { name: 'gpt-4o-mini',       provider: 'openai',   model: 'gpt-4o-mini',       role: 'fallback', enabled: false, order: 3 },
+    { name: 'llama-3.3-70b',     provider: 'groq',     model: 'llama-3.3-70b-versatile', role: 'fallback', enabled: false, order: 4 },
+  ],
+  agents: { dev: 'deepseek-chat', auditor: 'deepseek-reasoner' },
+  tools: { autoApproveSafe: true, autoApproveSensitive: false, shellTimeoutMs: 60000 },
+  memory: { maxContextMessages: 24, longTermPerTurn: 6 },
+  voiceMode: false,
+};
+
+function deepMerge(base, patch) {
+  if (!patch || typeof patch !== 'object') return base;
+  const out = Array.isArray(base) ? [...base] : { ...base };
+  for (const [k, v] of Object.entries(patch)) {
+    if (v && typeof v === 'object' && !Array.isArray(v) && base && typeof base[k] === 'object' && !Array.isArray(base[k])) {
+      out[k] = deepMerge(base[k], v);
+    } else {
+      out[k] = v;
+    }
+  }
+  return out;
+}
+
+let cached = null;
+
+export function getSettings() {
+  if (cached) return cached;
+  ensureDir(STATE_DIR);
+  cached = deepMerge(DEFAULTS, readJson(PATHS.settings, {}));
+  return cached;
+}
+
+export function saveSettings(patch) {
+  const merged = deepMerge(getSettings(), patch);
+  cached = merged;
+  writeJson(PATHS.settings, merged);
+  return merged;
+}
+
+export function apiKeyFor(provider) {
+  const def = PROVIDERS[provider];
+  if (!def) return '';
+  return (process.env[def.apiKeyEnv] || '').trim();
+}
+
+export function maskKey(key) {
+  if (!key) return '';
+  if (key.length <= 8) return '****';
+  return key.slice(0, 4) + '...' + key.slice(-4);
+}

@@ -1,0 +1,5 @@
+.env
+node_modules/
+.jarvis/
+.DS_Store
+*.log

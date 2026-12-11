@@ -1,0 +1,336 @@
+import { getSettings } from '../config.js';
+import * as S from './system.js';
+import { lockFile, unlockFile, assertWritable, logChange, readChangelog, sendMessage, inbox, readLocks } from '../agents/coordinator.js';
+import { listFacts } from '../memory/store.js';
+import * as collab from './collab.js';
+
+const str = (description, extra = {}) => ({ type: 'string', description, ...extra });
+const num = (description) => ({ type: 'number', description });
+
+/**
+ * Chaque outil : name, description, parameters (JSON Schema), sensitive, handler(args, ctx).
+ */
+export const TOOLS = [
+  {
+    name: 'shell_run',
+    description: 'Execute une commande bash sur macOS et retourne stdout/stderr. Toujours soumis a confirmation.',
+    sensitive: true,
+    parameters: {
+      type: 'object',
+      properties: {
+        command: str('Commande bash complete'),
+        cwd: str('Dossier de travail (defaut : home)'),
+        timeoutMs: num('Timeout en ms'),
+      },
+      required: ['command'],
+    },
+    handler: S.shellRun,
+  },
+  {
+    name: 'app_open',
+    description: 'Ouvre une application macOS, un fichier ou une URL.',
+    sensitive: true,
+    parameters: { type: 'object', properties: { target: str('Nom de l app, chemin ou URL') }, required: ['target'] },
+    handler: S.appOpen,
+  },
+  {
+    name: 'app_quit',
+    description: 'Ferme une application macOS par son nom.',
+    sensitive: true,
+    parameters: { type: 'object', properties: { name: str('Nom exact de l app') }, required: ['name'] },
+    handler: S.appQuit,
+  },
+  {
+    name: 'app_list',
+    description: 'Liste les applications installees dans /Applications.',
+    sensitive: false,
+    parameters: { type: 'object', properties: {} },
+    handler: S.listApps,
+  },
+  {
+    name: 'app_running',
+    description: 'Liste les applications actuellement ouvertes.',
+    sensitive: false,
+    parameters: { type: 'object', properties: {} },
+    handler: S.runningApps,
+  },
+  {
+    name: 'file_read',
+    description: 'Lit un fichier texte.',
+    sensitive: false,
+    parameters: { type: 'object', properties: { file: str('Chemin du fichier'), maxBytes: num('Limite d octets') }, required: ['file'] },
+    handler: S.fileRead,
+  },
+  {
+    name: 'file_list',
+    description: 'Liste le contenu d un dossier.',
+    sensitive: false,
+    parameters: { type: 'object', properties: { dir: str('Dossier'), depth: num('Profondeur max') }, required: ['dir'] },
+    handler: S.fileList,
+  },
+  {
+    name: 'file_write',
+    description: 'Ecrit ou remplace un fichier texte. Necessite un verrou de coordination si un autre agent travaille dessus.',
+    sensitive: true,
+    parameters: {
+      type: 'object',
+      properties: { file: str('Chemin'), content: str('Contenu complet'), mode: str('overwrite ou append') },
+      required: ['file', 'content'],
+    },
+    handler: async (args, ctx) => {
+      const check = assertWritable(args.file, ctx.agent);
+      if (!check.ok) throw new Error(check.reason);
+      const res = await S.fileWrite(args);
+      logChange({ agent: ctx.agent, action: 'write', file: res.file, summary: res.bytes + ' octets' });
+      return res;
+    },
+  },
+  {
+    name: 'file_move',
+    description: 'Deplace ou renomme un fichier.',
+    sensitive: true,
+    parameters: { type: 'object', properties: { from: str('Source'), to: str('Destination') }, required: ['from', 'to'] },
+    handler: async (args, ctx) => {
+      const check = assertWritable(args.from, ctx.agent);
+      if (!check.ok) throw new Error(check.reason);
+      const res = await S.fileMove(args);
+      logChange({ agent: ctx.agent, action: 'move', file: res.to, summary: res.from + ' -> ' + res.to });
+      return res;
+    },
+  },
+  {
+    name: 'file_delete',
+    description: 'Met un fichier a la corbeille macOS.',
+    sensitive: true,
+    parameters: { type: 'object', properties: { file: str('Chemin') }, required: ['file'] },
+    handler: async (args, ctx) => {
+      const res = await S.fileDelete(args);
+      logChange({ agent: ctx.agent, action: 'delete', file: res.deleted });
+      return res;
+    },
+  },
+  {
+    name: 'web_search',
+    description: 'Recherche sur le web (DuckDuckGo) et retourne titres, URLs et extraits.',
+    sensitive: false,
+    parameters: { type: 'object', properties: { query: str('Requete'), limit: num('Nombre de resultats') }, required: ['query'] },
+    handler: S.webSearch,
+  },
+  {
+    name: 'web_fetch',
+    description: 'Telecharge une page web et en extrait le texte.',
+    sensitive: false,
+    parameters: { type: 'object', properties: { url: str('URL'), maxChars: num('Limite') }, required: ['url'] },
+    handler: S.webFetch,
+  },
+  {
+    name: 'notify',
+    description: 'Affiche une notification macOS.',
+    sensitive: false,
+    parameters: { type: 'object', properties: { title: str('Titre'), message: str('Message'), sound: str('Son optionnel') }, required: ['message'] },
+    handler: S.notify,
+  },
+  {
+    name: 'clipboard_read',
+    description: 'Lit le presse-papiers.',
+    sensitive: false,
+    parameters: { type: 'object', properties: {} },
+    handler: S.clipboardRead,
+  },
+  {
+    name: 'clipboard_write',
+    description: 'Ecrit dans le presse-papiers.',
+    sensitive: false,
+    parameters: { type: 'object', properties: { text: str('Texte') }, required: ['text'] },
+    handler: S.clipboardWrite,
+  },
+  {
+    name: 'volume_set',
+    description: 'Regle le volume systeme (0-100).',
+    sensitive: false,
+    parameters: { type: 'object', properties: { level: num('Volume') }, required: ['level'] },
+    handler: S.volumeSet,
+  },
+  {
+    name: 'media_control',
+    description: 'Controle la lecture multimedia : play, pause, next, previous.',
+    sensitive: false,
+    parameters: { type: 'object', properties: { action: str('play|pause|next|previous') }, required: ['action'] },
+    handler: S.mediaControl,
+  },
+  {
+    name: 'screenshot',
+    description: 'Capture l ecran dans un fichier PNG.',
+    sensitive: false,
+    parameters: { type: 'object', properties: { file: str('Chemin de sortie') } },
+    handler: S.screenshot,
+  },
+  {
+    name: 'memory_save',
+    description: 'Enregistre un fait durable sur l utilisateur ou le projet en memoire long terme.',
+    sensitive: false,
+    parameters: { type: 'object', properties: { text: str('Le fait, en une phrase'), tags: { type: 'array', items: { type: 'string' } } }, required: ['text'] },
+    handler: S.memorySave,
+  },
+  {
+    name: 'coord_status',
+    description: 'Etat de la coordination : verrous actifs, derniers changements, messages.',
+    sensitive: false,
+    parameters: { type: 'object', properties: {} },
+    handler: async () => ({ locks: readLocks(), changelog: readChangelog(20) }),
+  },
+  {
+    name: 'coord_lock',
+    description: 'Verrouille un fichier avant modification. A appeler avant tout file_write sur un fichier partage.',
+    sensitive: false,
+    parameters: { type: 'object', properties: { file: str('Chemin'), note: str('Raison') }, required: ['file'] },
+    handler: async (args, ctx) => lockFile(args.file, ctx.agent, args.note || ''),
+  },
+  {
+    name: 'coord_unlock',
+    description: 'Libere un verrou de fichier.',
+    sensitive: false,
+    parameters: { type: 'object', properties: { file: str('Chemin') }, required: ['file'] },
+    handler: async (args, ctx) => unlockFile(args.file, ctx.agent),
+  },
+  {
+    name: 'coord_log',
+    description: 'Journalise une decision ou modification dans le changelog partage.',
+    sensitive: false,
+    parameters: { type: 'object', properties: { action: str('Type d action'), file: str('Fichier concerne'), summary: str('Resume') }, required: ['action', 'summary'] },
+    handler: async (args, ctx) => {
+      logChange({ agent: ctx.agent, action: args.action, file: args.file, summary: args.summary });
+      return { logged: true };
+    },
+  },
+  {
+    name: 'coord_send',
+    description: 'Envoie un message a l autre agent (agentA ou agentB).',
+    sensitive: false,
+    parameters: { type: 'object', properties: { to: str('agentA ou agentB'), body: str('Message'), topic: str('Sujet') }, required: ['to', 'body'] },
+    handler: async (args, ctx) => sendMessage({ from: ctx.agent, to: args.to, body: args.body, topic: args.topic }),
+  },
+  {
+    name: 'coord_inbox',
+    description: 'Lit les messages recus des autres agents.',
+    sensitive: false,
+    parameters: { type: 'object', properties: { unreadOnly: { type: 'boolean', description: 'Non lus seulement' } } },
+    handler: async (args, ctx) => ({ messages: inbox(ctx.agent, { unreadOnly: !!args.unreadOnly }) }),
+  },
+  {
+    name: 'memory_recall',
+    description: 'Liste tous les faits memorises a long terme.',
+    sensitive: false,
+    parameters: { type: 'object', properties: {} },
+    handler: async () => ({ facts: listFacts() }),
+  },
+  {
+    name: 'task_list',
+    description: 'Liste les taches partagees du projet (TASKS.md), ouvertes par defaut.',
+    sensitive: false,
+    parameters: { type: 'object', properties: { all: { type: 'boolean', description: 'Inclure les taches terminees' } } },
+    handler: collab.taskList,
+  },
+  {
+    name: 'task_add',
+    description: 'Ajoute une tache au tableau partage TASKS.md, attribuee a un developpeur.',
+    sensitive: false,
+    parameters: {
+      type: 'object',
+      properties: { text: str('Description de la tache'), who: str('Developpeur (defaut : toi)'), priority: str('haute ou normale') },
+      required: ['text'],
+    },
+    handler: collab.taskAdd,
+  },
+  {
+    name: 'task_done',
+    description: 'Marque comme terminee la tache ouverte dont la description contient le mot-cle donne.',
+    sensitive: false,
+    parameters: { type: 'object', properties: { match: str('Mot-cle de la tache') }, required: ['match'] },
+    handler: collab.taskDone,
+  },
+  {
+    name: 'git_status',
+    description: 'Etat du depot : branche, fichiers modifies, derniers commits, avance sur le remote.',
+    sensitive: false,
+    parameters: { type: 'object', properties: {} },
+    handler: collab.gitStatus,
+  },
+  {
+    name: 'git_diff',
+    description: 'Diff des modifications en cours (stat + patch).',
+    sensitive: false,
+    parameters: { type: 'object', properties: { file: str('Fichier precis'), staged: { type: 'boolean', description: 'Index seulement' } } },
+    handler: collab.gitDiff,
+  },
+  {
+    name: 'git_commit',
+    description: 'Commit toutes les modifications avec un message. Toujours soumis a confirmation.',
+    sensitive: true,
+    parameters: {
+      type: 'object',
+      properties: { message: str('Message de commit'), addAll: { type: 'boolean', description: 'git add -A avant le commit' } },
+      required: ['message'],
+    },
+    handler: async (args, ctx) => {
+      const res = await collab.gitCommit(args);
+      logChange({ agent: ctx.agent, action: 'commit', summary: res.head || res.message });
+      return res;
+    },
+  },
+  {
+    name: 'git_sync',
+    description: 'Recupere les commits du remote (pull --rebase) puis pousse les siens. Toujours soumis a confirmation.',
+    sensitive: true,
+    parameters: { type: 'object', properties: { push: { type: 'boolean', description: 'Pousser apres le pull' } } },
+    handler: async (args, ctx) => {
+      const res = await collab.gitSync(args);
+      logChange({ agent: ctx.agent, action: 'sync', summary: 'pull' + (args.push === false ? '' : '+push') });
+      return res;
+    },
+  },
+];
+
+const BY_NAME = new Map(TOOLS.map((t) => [t.name, t]));
+
+export function toolSchemas() {
+  return TOOLS.map((t) => ({
+    type: 'function',
+    function: { name: t.name, description: t.description, parameters: t.parameters },
+  }));
+}
+
+/**
+ * Execute un outil. ctx = { agent, approve(tool, args) -> Promise<boolean> }
+ * Retourne { ok, output } ou { ok:false, denied:true }.
+ */
+export async function executeTool(name, rawArgs, ctx = {}) {
+  const tool = BY_NAME.get(name);
+  if (!tool) return { ok: false, error: 'Outil inconnu : ' + name };
+
+  let args = rawArgs;
+  if (typeof args === 'string') {
+    try { args = JSON.parse(args || '{}'); } catch { return { ok: false, error: 'Arguments JSON invalides' }; }
+  }
+  args = args || {};
+
+  const missing = (tool.parameters.required || []).filter((k) => args[k] === undefined || args[k] === null || args[k] === '');
+  if (missing.length) return { ok: false, error: 'Arguments manquants : ' + missing.join(', ') };
+
+  const settings = getSettings();
+  const needsApproval = tool.sensitive && !settings.tools.autoApproveSensitive;
+  if (needsApproval && typeof ctx.approve === 'function') {
+    const approved = await ctx.approve(tool, args);
+    if (!approved) {
+      logChange({ agent: ctx.agent || 'agentA', action: 'denied', summary: name });
+      return { ok: false, denied: true, error: 'Action refusee par l utilisateur' };
+    }
+  }
+
+  try {
+    const output = await tool.handler(args, { agent: ctx.agent || 'agentA', ...ctx });
+    return { ok: true, output };
+  } catch (err) {
+    return { ok: false, error: err.message || String(err) };
+  }
+}

@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>JARVIS</title>
+<link rel="stylesheet" href="/css/jarvis.css" />
+</head>
+<body>
+<div class="hud">
+
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark"></span>
+      <span class="brand-name">JARVIS</span>
+      <span class="brand-sub">personal ai core</span>
+    </div>
+    <div class="topbar-mid">
+      <span id="model-pill" class="pill">modele : ...</span>
+      <span id="conn-pill" class="pill pill-dim">deconnecte</span>
+    </div>
+    <div class="topbar-actions">
+      <button id="btn-mic" class="icon-btn" title="Micro (Espace)">MIC</button>
+      <button id="btn-voice" class="icon-btn" title="Mode conversation permanente">LOOP</button>
+      <button id="btn-agents" class="icon-btn" title="Agents">AI2</button>
+      <button id="btn-settings" class="icon-btn" title="Reglages">CFG</button>
+    </div>
+  </header>
+
+  <main class="stage">
+    <section class="core">
+      <canvas id="orb" width="420" height="420"></canvas>
+      <div class="core-status">
+        <span id="state-label">EN VEILLE</span>
+        <span id="wake-hint" class="hint">dis "Jarvis" pour commencer</span>
+      </div>
+      <div class="core-meters">
+        <div class="meter"><span>MIC</span><i id="meter-mic"><b></b></i></div>
+        <div class="meter"><span>OUT</span><i id="meter-out"><b></b></i></div>
+      </div>
+    </section>
+
+    <section class="console">
+      <div id="log" class="log"></div>
+      <form id="composer" class="composer" autocomplete="off">
+        <input id="input" type="text" placeholder="Parle ou ecris a JARVIS..." autocomplete="off" />
+        <button type="submit" id="btn-send">ENVOYER</button>
+        <button type="button" id="btn-stop" class="ghost" hidden>STOP</button>
+        <button type="button" id="btn-mute" class="ghost">VOIX ON</button>
+      </form>
+    </section>
+  </main>
+
+  <aside id="drawer" class="drawer" hidden>
+    <div class="drawer-tabs">
+      <button class="tab active" data-tab="settings">Reglages</button>
+      <button class="tab" data-tab="agents">Agents</button>
+      <button class="tab" data-tab="tools">Outils</button>
+    </div>
+    <div class="drawer-body" data-panel="settings"></div>
+    <div class="drawer-body" data-panel="agents" hidden></div>
+    <div class="drawer-body" data-panel="tools" hidden></div>
+  </aside>
+
+</div>
+
+<div id="approval" class="modal" hidden>
+  <div class="modal-card">
+    <div class="modal-head">
+      <span class="dot-warn"></span>
+      <h2>Action sensible</h2>
+    </div>
+    <p class="modal-sub">JARVIS demande l autorisation d executer :</p>
+    <div class="modal-tool"><span id="approval-tool"></span><span id="approval-agent" class="tag"></span></div>
+    <pre id="approval-args"></pre>
+    <div class="modal-actions">
+      <button id="approval-deny" class="ghost">REFUSER</button>
+      <button id="approval-ok" class="primary">AUTORISER</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="toast" hidden></div>
+
+<script type="module" src="/js/app.js"></script>
+</body>
+</html>
