@@ -72,6 +72,28 @@ Puis, a chaque session : `npm run sync` (pull --rebase, install, liste des tache
 - Messages inter-agents : `.jarvis/mailbox.jsonl`.
 - Mode "binôme" (onglet Agents) : A produit → B audite → A corrige.
 
+## Accès du modèle au dépôt (GitHub privé)
+
+JARVIS lit le dépôt local et peut le pousser. Pour un dépôt privé il faut une authentification :
+
+    # option A - GitHub CLI (le plus simple)
+    gh auth login
+
+    # option B - jeton personnel dans .env
+    GITHUB_TOKEN=ghp_xxx        # scope: repo
+
+Vérifier à tout moment : `npm run setup` en CLI, ou l'outil `env_check` en conversation.
+
+## Dossier de travail
+
+Par défaut JARVIS travaille dans son propre dossier. Pour le brancher sur un clone
+GitHub ou n'importe quel projet, dans `.env` :
+
+    JARVIS_WORKSPACE=~/jarvis-ai
+
+Tout suit : `git_status`, `git_commit`, `TASKS.md`, `project_digest` et le dossier
+courant de `shell_run`. Redémarrer le serveur après modification.
+
 ## Sécurité
 
 Toute action sensible (shell, écriture/suppression de fichier, lancement d'app) déclenche
