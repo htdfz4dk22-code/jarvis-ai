@@ -13,3 +13,4 @@ Un `!!` en debut de description = priorite haute. Ce fichier est versionne : il 
 
 - [x] (dev) Serveur, voix, outils, coordination des deux agents
 - [x] (martial) !! brancher le remote git partage
+- [ ] (roman) Premier clone, .env avec sa cle DeepSeek et JARVIS_USER=roman, npm run smoke vert
