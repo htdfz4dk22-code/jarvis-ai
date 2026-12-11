@@ -7,7 +7,8 @@
   "scripts": {
     "start": "node server/index.js",
     "dev": "node --watch server/index.js",
-    "sync": "bash scripts/sync.sh"
+    "sync": "bash scripts/sync.sh",
+    "smoke": "node scripts/smoke.mjs"
   },
   "engines": {
     "node": ">=20.11"

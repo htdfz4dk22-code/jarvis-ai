@@ -1,0 +1,41 @@
+# Contrat API
+
+Tout changement ici casse l autre poste : ajoute en fin de section, ne renomme pas.
+
+## HTTP
+
+| Methode | Route | Role |
+|---|---|---|
+| GET | `/api/health` | modeles, fournisseurs, outils, disponibilite |
+| GET/POST | `/api/settings` | configuration fusionnee |
+| GET | `/api/history?session=` | messages d une session |
+| DELETE | `/api/history?session=` | vide une session |
+| GET | `/api/memory` | faits long terme |
+| POST | `/api/memory` | `{ text, tags }` |
+| GET | `/api/coord` | verrous, changelog, mailbox |
+| GET | `/api/reviews` | rapports du mode binome |
+| GET | `/api/voices` | voix macOS (`say -v ?`) |
+| POST | `/api/tts` | `{ text, voice, rate }` -> `{ url }` |
+
+## WebSocket `/ws`
+
+Client -> serveur : `chat`, `pair`, `approval`, `cancel`, `history`, `ping`.
+
+Serveur -> client : `ready`, `history`, `user`, `status`, `model`, `fallback`,
+`delta`, `tool_call`, `tool_result`, `approval_request`, `approval_timeout`,
+`usage`, `done`, `pair`, `cancelled`, `error`.
+
+## Outils (33)
+
+Systeme : `shell_run`, `app_open`, `app_quit`, `app_list`, `app_running`,
+`file_read`, `file_list`, `file_write`, `file_move`, `file_delete`,
+`web_search`, `web_fetch`, `notify`, `clipboard_read`, `clipboard_write`,
+`volume_set`, `media_control`, `screenshot`, `memory_save`, `memory_recall`.
+
+Coordination : `coord_status`, `coord_lock`, `coord_unlock`, `coord_log`, `coord_send`, `coord_inbox`.
+
+Collaboration : `task_list`, `task_add`, `task_done`, `git_status`, `git_diff`,
+`git_commit`, `git_sync`.
+
+Sensibles (confirmation obligatoire) : `shell_run`, `app_open`, `app_quit`,
+`file_write`, `file_move`, `file_delete`, `git_commit`, `git_sync`.
