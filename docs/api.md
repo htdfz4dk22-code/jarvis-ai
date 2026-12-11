@@ -12,6 +12,7 @@ Tout changement ici casse l autre poste : ajoute en fin de section, ne renomme p
 | DELETE | `/api/history?session=` | vide une session |
 | GET | `/api/memory` | faits long terme |
 | POST | `/api/memory` | `{ text, tags }` |
+| GET | `/api/free-models` | modeles cloud a prix 0, tool calling, tries par contexte |
 | GET | `/api/ollama` | modeles Ollama installes + etat du service |
 | GET | `/api/sync` | etat de la synchronisation git |
 | POST | `/api/sync` | declenche un pull --rebase + push |
@@ -28,7 +29,7 @@ Serveur -> client : `ready`, `history`, `user`, `status`, `model`, `fallback`,
 `delta`, `tool_call`, `tool_result`, `approval_request`, `approval_timeout`,
 `usage`, `done`, `pair`, `cancelled`, `error`.
 
-## Outils (38)
+## Outils (39)
 
 Systeme : `shell_run`, `app_open`, `app_quit`, `app_list`, `app_running`,
 `file_read`, `file_list`, `file_write`, `file_move`, `file_delete`,
@@ -49,6 +50,7 @@ Equivalent CLI : `npm run setup`.
 Synchronisation : `sync_now` (pull --rebase + push), `sync_state`.
 
 Local : `ollama_models` (modeles installes sur 127.0.0.1:11434).
+Cloud gratuit : `free_models` (liste live des modeles a prix 0 avec tool calling).
 
 Sensibles (confirmation obligatoire) : `shell_run`, `app_open`, `app_quit`,
 `file_write`, `file_move`, `file_delete`, `git_commit`, `git_sync`.

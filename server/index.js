@@ -20,6 +20,7 @@ import { requestApproval, resolveApproval } from './agents/approvals.js';
 import { status as coordStatus, readChangelog } from './agents/coordinator.js';
 import { startAutoSync, syncOnce, syncState } from './sync.js';
 import { listOllamaModels } from './llm/ollama.js';
+import { listFreeModels } from './llm/openrouter.js';
 import { TOOLS } from './tools/index.js';
 
 const pexecFile = promisify(execFile);
@@ -94,6 +95,10 @@ app.post('/api/memory', (req, res) => {
   const { text, tags } = req.body || {};
   if (!text) return res.status(400).json({ error: 'text requis' });
   res.json({ fact: rememberFact(text, tags) });
+});
+
+app.get('/api/free-models', async (_req, res) => {
+  res.json(await listFreeModels());
 });
 
 app.get('/api/ollama', async (_req, res) => {

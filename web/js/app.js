@@ -511,6 +511,7 @@ function renderSettingsPanel(s, sayVoices) {
       '<div class="switch' + (s.freeOnly ? ' on' : '') + '" id="s-freeonly"><b></b></div></div>' +
     '<div class="row"><div><div class="k">Auto-approuver les actions sensibles</div><div class="v danger">risque : plus aucune confirmation</div></div>' +
       '<div class="switch' + (s.tools.autoApproveSensitive ? ' on' : '') + '" id="s-autoapprove"><b></b></div></div>' +
+    '<div class="field"><label>MOD&Egrave;LE GRATUIT CLOUD</label><div id="s-free-box"><div class="v">detection...</div></div></div>' +
     '<div class="field"><label>MOD&Egrave;LE LOCAL (OLLAMA)</label><div id="s-ollama-box"><div class="v">detection...</div></div></div>' +
     '<div class="field" style="margin-top:18px"><label>MODELES</label>' + modelRows + '</div>' +
     '<div class="field"><label>FOURNISSEURS (.env)</label>' + provRows + '</div>';
@@ -552,6 +553,7 @@ function renderSettingsPanel(s, sayVoices) {
     toast(on ? 'confirmations desactivees' : 'confirmations reactivees');
   });
 
+  fillFreeBlock(panel);
   fillOllamaBlock(panel);
 
   panel.querySelectorAll('[data-model]').forEach((el) => {
@@ -564,6 +566,56 @@ function renderSettingsPanel(s, sayVoices) {
       state.health = await fetch('/api/health').then((r) => r.json());
       renderModelPill();
     });
+  });
+}
+
+/* ---------------- free cloud model ---------------- */
+function freePrimaryEntry() {
+  const models = (state.settings && state.settings.models) || [];
+  return models.find((m) => m.provider === 'openrouter' && m.role === 'primary') || null;
+}
+
+async function saveFreeModel(modelId) {
+  const models = ((state.settings && state.settings.models) || []).slice();
+  let idx = models.findIndex((m) => m.provider === 'openrouter' && m.role === 'primary');
+  if (idx < 0) {
+    models.push({ name: 'openrouter-free', provider: 'openrouter', model: modelId, role: 'primary', enabled: true, order: 1, free: true });
+  } else {
+    models[idx] = { ...models[idx], model: modelId, enabled: true };
+  }
+  await saveSettings({ models });
+  state.health = await fetch('/api/health').then((r) => r.json());
+  renderModelPill();
+}
+
+async function fillFreeBlock(panel) {
+  const box = panel.querySelector('#s-free-box');
+  if (!box) return;
+  const info = await fetch('/api/free-models').then((r) => r.json()).catch(() => ({ up: false, models: [], error: 'injoignable' }));
+  const entry = freePrimaryEntry();
+
+  if (!info.up || !info.models.length) {
+    box.innerHTML = '<div class="v danger">Liste indisponible (' + esc(info.error || 'aucun modele') + ')</div>';
+    return;
+  }
+
+  const options = info.models.map((m) =>
+    '<option value="' + esc(m.id) + '"' + (entry && entry.model === m.id ? ' selected' : '') + '>' +
+    esc(m.id + '  (' + Math.round(m.context / 1000) + 'k)') + '</option>').join('');
+
+  const current = entry ? entry.model : '';
+  box.innerHTML =
+    '<div class="v">' + info.models.length + ' modeles gratuits, prix 0 en entree et sortie' +
+      (info.hasKey ? '' : ' — cle OpenRouter requise pour appeler') + '</div>' +
+    '<select id="s-free-model" style="width:100%;margin-top:8px;background:rgba(7,16,25,0.9);border:1px solid var(--line);border-radius:8px;padding:9px 11px;color:var(--text)">' +
+      '<option value="">(aucun)</option>' + options + '</select>' +
+    (current ? '<div class="v" style="margin-top:6px">actif : ' + esc(current) + '</div>' : '');
+
+  box.querySelector('#s-free-model').addEventListener('change', async (e) => {
+    if (!e.target.value) return;
+    await saveFreeModel(e.target.value);
+    toast('modele gratuit : ' + e.target.value);
+    fillFreeBlock(panel);
   });
 }
 

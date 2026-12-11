@@ -64,6 +64,22 @@ Puis, a chaque session : `npm run sync` (pull --rebase, install, liste des tache
     server/tools/            outils système + gate d'approbation
     .jarvis/                 état local : settings, clés de verrou, changelog, mailbox
 
+## Cascade gratuite : intelligent puis illimite
+
+Aucun modele n est a la fois gratuit, illimite et le plus intelligent. JARVIS chaine donc
+les trois, dans cet ordre, avec bascule automatique :
+
+| Ordre | Modele | Gratuite | Limite |
+|---|---|---|---|
+| 1 | `nvidia/nemotron-3-ultra-550b-a55b:free` (OpenRouter) | oui, 0 $/token | quota du fournisseur |
+| 2 | `meta/muse-ember-1.1:free` | oui | quota |
+| 3 | Gemini flash / Groq 70B | palier gratuit | quota jour/mois |
+| 4 | Ollama local | **illimite** | la puissance de ta machine |
+
+Si un quota tombe, la couche suivante prend le relais sans intervention. La couche 4 ne
+s arrete jamais. `CFG` -> **MODELE GRATUIT CLOUD** liste en direct les modeles a prix 0
+(prix entree ET sortie), avec appels d outils et leur fenetre de contexte.
+
 ## Gratuit uniquement
 
 Par defaut JARVIS refuse les modeles payants (`freeOnly: true`). Seuls tournent :
