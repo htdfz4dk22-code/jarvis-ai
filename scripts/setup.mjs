@@ -20,6 +20,7 @@ line(r.repo.isRepo, 'depot git', r.repo.isRepo ? r.repo.branch + ' (' + r.repo.r
 line(r.code.ok, 'code a jour', r.code.skipped ? 'non verifie' : r.code.ok ? 'HEAD ' + r.code.head : (r.code.behind ? r.code.behind + ' commit(s) de retard (local ' + r.code.head + ', origin ' + r.code.remote + ')' : 'verifier le clone'));
 if (!r.code.ok && r.code.fix) console.log('         -> ' + r.code.fix);
 line(r.gitAccess.ok, 'acces GitHub', r.gitAccess.ok ? r.gitAccess.remote : r.gitAccess.reason);
+if (r.gitAccess.ok) line(r.gitAccess.canPush !== false, 'droit de push', r.gitAccess.canPush === false ? r.gitAccess.pushError : 'oui');
 line(r.llm.ok, 'cle du modele', r.llm.ok ? r.llm.model + ' (' + r.llm.provider + ')' : r.llm.reason);
 if (!r.llm.ok && r.llm.fix) console.log('         -> ' + r.llm.fix);
 if (!r.gitAccess.ok && r.gitAccess.fix) console.log('         -> ' + r.gitAccess.fix);

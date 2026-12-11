@@ -56,6 +56,19 @@ async function checkGitAccess() {
   const ls = await run('git', [...authArgs(), 'ls-remote', '--exit-code', 'origin', 'HEAD'], 20000);
   if (ls.ok) return { ok: true, remote: remote.out };
 
+  const probe = await run('git', [...authArgs(), 'push', '--dry-run', 'origin', 'HEAD:refs/heads/jarvis-probe'], 25000);
+  if (probe.ok) return { ok: true, remote: remote.out, canPush: true };
+
+  if (/permission|denied|403|protected/i.test(probe.err)) {
+    return {
+      ok: true,
+      remote: remote.out,
+      canPush: false,
+      pushError: probe.err.slice(0, 200),
+      pushFix: 'lecture seule : ton compte n a pas le droit de pousser sur ce depot',
+    };
+  }
+
   const gh = await run('gh', ['auth', 'status']);
   const hint = gh.ok
     ? 'gh est authentifie : verifie que ton compte est collaborateur du depot'
@@ -111,6 +124,6 @@ export async function envCheck({ ping = true } = {}) {
     llm,
     githubToken: !!process.env.GITHUB_TOKEN,
     ready: !!llm.ok && !!gitAccess.ok,
-    fixes: [(llm.ok ? null : llm.fix), (gitAccess.ok ? null : gitAccess.fix), (code.ok ? null : code.fix)].filter(Boolean),
+    fixes: [(llm.ok ? null : llm.fix), (gitAccess.ok ? null : gitAccess.fix), (gitAccess.canPush === false ? gitAccess.pushFix : null), (code.ok ? null : code.fix)].filter(Boolean),
   };
 }
