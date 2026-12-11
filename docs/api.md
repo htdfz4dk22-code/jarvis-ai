@@ -18,8 +18,6 @@ Tout changement ici casse l autre poste : ajoute en fin de section, ne renomme p
 | POST | `/api/sync` | declenche un pull --rebase + push |
 | GET | `/api/coord` | verrous, changelog, mailbox |
 | GET | `/api/reviews` | rapports du mode binome |
-| GET | `/api/voices` | voix macOS (`say -v ?`) |
-| POST | `/api/tts` | `{ text, voice, rate }` -> `{ url }` |
 
 ## WebSocket `/ws`
 

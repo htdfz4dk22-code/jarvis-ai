@@ -1,5 +1,4 @@
 import { createSocket } from './ws.js';
-import { createVoice } from './voice.js';
 import { createOrb } from './orb.js';
 
 /* ---------------- refs ---------------- */
@@ -12,12 +11,9 @@ const wakeHint = $('#wake-hint');
 const modelPill = $('#model-pill');
 const connPill = $('#conn-pill');
 const syncPill = $('#sync-pill');
-const btnMic = $('#btn-mic');
-const btnVoice = $('#btn-voice');
 const btnAgents = $('#btn-agents');
 const btnSettings = $('#btn-settings');
 const btnStop = $('#btn-stop');
-const btnMute = $('#btn-mute');
 const drawer = $('#drawer');
 const approvalEl = $('#approval');
 const toastEl = $('#toast');
@@ -26,15 +22,12 @@ const toastEl = $('#toast');
 const state = {
   settings: null,
   health: null,
-  voiceMode: false,
   busy: false,
   pendingApproval: null,
   currentAssistant: null,
   lastAssistantText: '',
-  heard: '',
   sessionId: 'main',
   models: [],
-  wakeRe: /\b(jarvis|jarviss?|jervis|jarvys)\b/i,
 };
 
 const orb = createOrb($('#orb'));
@@ -52,75 +45,24 @@ function toast(message, ms = 2200) {
   toast._t = setTimeout(() => { toastEl.hidden = true; }, ms);
 }
 
-/* ---------------- voice ---------------- */
-const voice = createVoice({
-  onFinal: (text) => handleHeard(text, true),
-  onInterim: (text) => { wakeHint.textContent = text.slice(-60); },
-  onBargeIn: () => {
-    if (voice.speakingNow) {
-      voice.cancel();
-      setState('listening');
-    }
-  },
-  onLevel: (level) => {
-    orb.setLevel(level);
-    setMeter('#meter-mic', level);
-    setMeter('#meter-out', voice.speakingNow ? level : 0);
-  },
-  onState: (st) => {
-    if (st === 'listening') { orb.setState('listening'); setState('listening'); }
-    else if (st === 'error') { setState('idle'); }
-    else if (st === 'idle' && !state.busy) { orb.setState('idle'); setState('idle'); }
-  },
-});
+/* ---------------- orbe ---------------- */
+const PULSE = { idle: 0.04, thinking: 0.42, tool: 0.3, error: 0.12 };
 
-function setMeter(sel, v) {
-  const el = $(sel + ' b');
-  if (el) el.style.width = Math.round(Math.min(1, v) * 100) + '%';
-}
+setInterval(() => {
+  const base = PULSE[state.orbState] ?? PULSE.idle;
+  orb.setLevel(base + Math.random() * (base > 0.1 ? 0.4 : 0.03));
+}, 130);
 
-function setState(label) {
-  const map = {
-    idle: ['EN VEILLE', 'idle'],
-    listening: ['ECOUTE', 'listening'],
-    thinking: ['REFLEXION', 'thinking'],
-    speaking: ['REPONSE', 'speaking'],
-    tool: ['EXECUTION', 'thinking'],
-    error: ['ERREUR', 'idle'],
+function setState(key) {
+  const labels = {
+    idle: 'En veille',
+    thinking: 'Réflexion',
+    tool: 'Exécution',
+    error: 'Erreur',
   };
-  const [text, orbState] = map[label] || map.idle;
-  stateLabel.textContent = text;
-  orb.setState(orbState);
-}
-
-/* ---------------- wake word ---------------- */
-function handleHeard(text, isFinal) {
-  if (!isFinal) { wakeHint.textContent = text; return; }
-  const raw = text.trim();
-  if (!raw) return;
-
-  const hasWake = state.wakeRe.test(raw);
-  const stripped = raw.replace(state.wakeRe, '').replace(/^[,\s.]+/, '').trim();
-
-  if (state.voiceMode) {
-    const out = hasWake ? (stripped || raw) : raw;
-    sendChat(out);
-    return;
-  }
-
-  if (!hasWake) {
-    wakeHint.textContent = raw;
-    return;
-  }
-
-  if (stripped.length > 2) {
-    sendChat(stripped);
-  } else {
-    state.heard = '';
-    wakeHint.textContent = 'oui ?';
-    voice.speak('Oui, Monsieur ?', voice.lang);
-    setTimeout(() => { wakeHint.textContent = 'a vous'; }, 1400);
-  }
+  state.orbState = key;
+  stateLabel.textContent = labels[key] || labels.idle;
+  orb.setState(key === 'tool' ? 'thinking' : (key === 'error' ? 'idle' : key));
 }
 
 /* ---------------- log ---------------- */
@@ -155,7 +97,7 @@ function appendDelta(chunk) {
 function addToolChip(name, argsText, agent) {
   const div = document.createElement('div');
   div.className = 'tool-chip';
-  div.innerHTML = '<span class="name">' + esc(name) + '</span><span>' + esc(agent || '') + '</span><span class="res">...</span><pre></pre>';
+  div.innerHTML = '<span class="name">' + esc(name) + '</span><span>' + esc((agent || '').replace('agent', 'agent ')) + '</span><span class="res">en cours…</span><pre></pre>';
   logEl.appendChild(div);
   scrollLog();
   return div;
@@ -174,11 +116,11 @@ let currentToolChip = null;
 
 const socket = createSocket({
   onOpen: () => {
-    connPill.textContent = 'connecte';
+    connPill.textContent = 'connecté';
     connPill.className = 'pill pill-ok';
   },
   onClose: () => {
-    connPill.textContent = 'deconnecte';
+    connPill.textContent = 'déconnecté';
     connPill.className = 'pill pill-err';
   },
   onEvent: (evt) => handleEvent(evt),
@@ -202,20 +144,27 @@ function handleEvent(evt) {
 
     case 'status':
       if (evt.state === 'thinking') { setState('thinking'); }
-      else if (evt.state === 'idle') { state.busy = false; if (!voice.speakingNow) setState('idle'); }
+      else if (evt.state === 'idle') { state.busy = false; setState('idle'); }
       break;
 
     case 'model':
-      modelPill.textContent = 'modele : ' + evt.model;
+      modelPill.textContent = 'Modèle : ' + evt.model;
       modelPill.className = 'pill';
       break;
 
     case 'fallback':
-      notice('bascule ' + evt.from + ' -> ' + evt.to + ' (' + evt.reason.slice(0, 60) + ')');
+      notice('Changement de modèle : ' + evt.from + ' → ' + evt.to + ' (' + evt.reason.slice(0, 60) + ')');
       break;
 
     case 'delta':
       appendDelta(evt.text);
+      break;
+
+    case 'replace_text':
+      if (state.currentAssistant) {
+        state.currentAssistant.text = evt.text;
+        state.currentAssistant.el.querySelector('.msg-body').textContent = evt.text;
+      }
       break;
 
     case 'tool_call':
@@ -230,7 +179,7 @@ function handleEvent(evt) {
       const chip = currentToolChip;
       if (chip) {
         chip.classList.add(evt.ok ? 'ok' : 'err');
-        chip.querySelector('.res').textContent = evt.ok ? 'ok' : (evt.denied ? 'refuse' : 'erreur');
+        chip.querySelector('.res').textContent = evt.ok ? 'réussi' : (evt.denied ? 'refusé' : 'échec');
         const out = typeof evt.output === 'string' ? evt.output : JSON.stringify(evt.output, null, 2);
         chip.querySelector('pre').textContent += '\n\n=> ' + out;
       }
@@ -243,7 +192,7 @@ function handleEvent(evt) {
 
     case 'approval_timeout':
       if (state.pendingApproval && state.pendingApproval.id === evt.id) hideApproval();
-      notice('confirmations expiree : action abandonnee', 'danger');
+      notice("La confirmation a expiré : l'action a été abandonnée.", 'danger');
       break;
 
     case 'done': {
@@ -253,24 +202,16 @@ function handleEvent(evt) {
       state.currentAssistant = null;
       state.lastAssistantText = finalText;
       setState('idle');
-      if (finalText) {
-        if (!voice.muted) {
-          setState('speaking');
-          voice.speak(finalText, voice.lang).then(() => {
-            setState(state.voiceMode ? 'listening' : 'idle');
-          });
-        }
-      }
       break;
     }
 
     case 'pair':
-      if (evt.phase === 'audit_done') notice('audit agentB : ' + (evt.verdict || '?'));
-      else if (evt.message) notice('binome > ' + evt.phase + ' : ' + evt.message);
+      if (evt.phase === 'audit_done') notice('Audit terminé — verdict : ' + (evt.verdict === 'ok' ? 'aucune correction nécessaire' : 'corrections demandées'));
+      else if (evt.message) notice('Binôme → ' + evt.message);
       break;
 
     case 'usage':
-      if (evt.usage) notice('tokens ' + (evt.usage.total_tokens || '?') + ' via ' + evt.model);
+      if (evt.usage) notice('Réponse générée par ' + evt.model + ' — ' + (evt.usage.total_tokens || '?') + ' jetons');
       break;
 
     case 'sync':
@@ -283,18 +224,18 @@ function handleEvent(evt) {
 
     case 'sync_error':
       renderSync({ ok: false, error: evt.message });
-      notice('synchro : ' + evt.message, 'danger');
+      notice('Synchronisation impossible : ' + evt.message, 'danger');
       break;
 
     case 'error':
       state.busy = false;
-      notice('erreur : ' + evt.message, 'danger');
+      notice('Erreur : ' + evt.message, 'danger');
       setState('idle');
       break;
 
     case 'cancelled':
       state.busy = false;
-      notice('interrompu');
+      notice('Réponse interrompue.');
       setState('idle');
       break;
   }
@@ -302,10 +243,10 @@ function handleEvent(evt) {
 
 /* ---------------- sync ---------------- */
 function renderSync(s) {
-  if (!s) { syncPill.textContent = 'sync'; syncPill.className = 'pill pill-dim'; return; }
-  const time = s.at ? new Date(s.at).toLocaleTimeString().slice(0, 5) : '--:--';
+  if (!s) { syncPill.textContent = 'synchro'; syncPill.className = 'pill pill-dim'; return; }
+  const time = s.at ? new Date(s.at).toLocaleTimeString().slice(0, 5) : null;
   if (s.ok === false) {
-    syncPill.textContent = 'sync KO';
+    syncPill.textContent = 'synchro échouée';
     syncPill.className = 'pill pill-err';
     syncPill.title = s.error || 'synchronisation impossible';
     return;
@@ -313,26 +254,26 @@ function renderSync(s) {
   const marks = [];
   if (s.behind > 0) marks.push('\\u2193' + s.behind);
   if (s.ahead > 0) marks.push('\\u2191' + s.ahead);
-  syncPill.textContent = 'sync ' + (marks.length ? marks.join(' ') : 'ok') + ' ' + time;
+  syncPill.textContent = marks.length ? 'synchro ' + marks.join(' ') : (time ? 'à jour · ' + time : 'synchro prête');
   syncPill.className = 'pill ' + (s.behind > 0 ? 'pill-dim' : 'pill-ok');
-  syncPill.title = 'Derniere synchro : ' + (s.reason || 'auto') + (s.error ? ' - ' + s.error : '');
+  syncPill.title = 'Dernière synchronisation : ' + time + (s.error ? ' — ' + s.error : '');
 }
 
 syncPill.addEventListener('click', async () => {
-  syncPill.textContent = 'sync...';
+  syncPill.textContent = 'synchro…';
   syncPill.className = 'pill pill-dim';
   try {
     const res = await fetch('/api/sync', { method: 'POST' }).then((r) => r.json());
     renderSync(res);
-    toast(res.ok ? (res.changed ? 'nouveaux commits recuperes' : 'deja a jour') : 'echec : ' + (res.error || '').slice(0, 80));
+    toast(res.ok ? (res.changed ? 'Nouveaux commits récupérés.' : 'Déjà à jour.') : 'Échec : ' + (res.error || '').slice(0, 80));
   } catch (err) {
-    toast('echec de synchro');
+    toast('Synchronisation impossible.');
   }
 });
 
 function renderModelPill() {
   const active = (state.models || []).filter((m) => m.enabled && m.hasKey);
-  modelPill.textContent = 'modele : ' + (active.length ? active[0].name : 'indisponible');
+  modelPill.textContent = 'Modèle : ' + (active.length ? active[0].name : 'aucun disponible');
   modelPill.className = active.length ? 'pill' : 'pill pill-err';
 }
 
@@ -340,7 +281,7 @@ function renderModelPill() {
 function sendChat(text) {
   const clean = String(text || '').trim();
   if (!clean) return;
-  if (state.busy) { toast('deja en cours...'); return; }
+  if (state.busy) { toast('Une réponse est déjà en cours…'); return; }
   state.busy = true;
   state.currentAssistant = null;
   setState('thinking');
@@ -357,41 +298,7 @@ composerEl.addEventListener('submit', (e) => {
 
 btnStop.addEventListener('click', () => {
   socket.send({ type: 'cancel' });
-  voice.cancel();
   btnStop.hidden = true;
-});
-
-btnMute.addEventListener('click', () => {
-  voice.setMuted(!voice.muted);
-  btnMute.textContent = voice.muted ? 'VOIX OFF' : 'VOIX ON';
-  btnMute.classList.toggle('on', voice.muted);
-});
-
-/* ---------------- mic / voice mode ---------------- */
-btnMic.addEventListener('click', async () => {
-  if (voice.listening) {
-    voice.stop();
-    btnMic.classList.remove('on');
-    return;
-  }
-  const ok = await voice.start(voice.lang);
-  if (ok) btnMic.classList.add('on');
-  else toast('micro indisponible (Chrome + autorisation requis)');
-});
-
-btnVoice.addEventListener('click', async () => {
-  state.voiceMode = !state.voiceMode;
-  btnVoice.classList.toggle('on', state.voiceMode);
-  btnVoice.textContent = state.voiceMode ? 'LOOP ON' : 'LOOP';
-  if (state.voiceMode) {
-    const ok = await voice.start(voice.lang);
-    if (!ok) { state.voiceMode = false; btnVoice.classList.remove('on'); toast('micro indisponible'); return; }
-    wakeHint.textContent = 'conversation continue active';
-  } else {
-    voice.stop();
-    wakeHint.textContent = 'dis "Jarvis" pour commencer';
-  }
-  saveSettings({ voiceMode: state.voiceMode });
 });
 
 /* ---------------- approval ---------------- */
@@ -403,8 +310,7 @@ function showApproval(evt) {
   try { argsText = JSON.stringify(evt.args, null, 2); } catch { argsText = String(evt.args); }
   $('#approval-args').textContent = argsText;
   approvalEl.hidden = false;
-  voice.cancel();
-  voice.speak('Confirmation requise, Monsieur.', voice.lang);
+  notice('Confirmation requise pour continuer.');
 }
 
 function hideApproval() {
@@ -427,15 +333,10 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
     if (!approvalEl.hidden) answerApproval(false);
     else if (!drawer.hidden) drawer.hidden = true;
-    else if (voice.speakingNow) voice.cancel();
   }
   if (e.key === 'Enter' && !approvalEl.hidden) {
     e.preventDefault();
     answerApproval(e.shiftKey ? false : true);
-  }
-  if (e.code === 'Space' && document.activeElement !== inputEl && approvalEl.hidden) {
-    e.preventDefault();
-    btnMic.click();
   }
   if (e.key === '/' && document.activeElement !== inputEl) {
     e.preventDefault();
@@ -445,20 +346,14 @@ document.addEventListener('keydown', (e) => {
 
 /* ---------------- settings ---------------- */
 async function loadSettings() {
-  const [s, v] = await Promise.all([
-    fetch('/api/settings').then((r) => r.json()),
-    fetch('/api/voices').then((r) => r.json()).catch(() => ({ voices: [] })),
-  ]);
+  const s = await fetch('/api/settings').then((r) => r.json());
   state.settings = s;
   state.health = await fetch('/api/health').then((r) => r.json());
-  voice.lang = s.language || 'fr-FR';
-  voice.configure({ ...s.voice, engine: s.voice && s.voice.engine });
-  state.wakeRe = new RegExp('\\b(' + String(s.wakeWord || 'jarvis') + '|jarvis)\\b', 'i');
-  renderSettingsPanel(s, v.voices || []);
+  renderSettingsPanel(s);
   renderAgentsPanel();
   renderToolsPanel();
   if (!state.health.ready) {
-    notice('Aucune cle API active. Renseigne DEEPSEEK_API_KEY dans .env puis redemarre.', 'danger');
+    notice("Aucun modèle n'est disponible. Ouvre Réglages pour en activer un, ou renseigne une clé API dans .env.", 'danger');
   }
 }
 
@@ -473,16 +368,8 @@ async function saveSettings(patch) {
   return data;
 }
 
-function renderSettingsPanel(s, sayVoices) {
-  const browserVoices = (window.speechSynthesis ? window.speechSynthesis.getVoices() : [])
-    .map((v) => '<option value="' + esc(v.name) + '"' + (s.voice.name === v.name ? ' selected' : '') + '>' + esc(v.name + ' (' + v.lang + ')') + '</option>')
-    .join('');
-  const sysVoices = sayVoices
-    .filter((v) => /fr|en/i.test(v.locale))
-    .map((v) => '<option value="' + esc(v.name) + '"' + (s.voice.name === v.name ? ' selected' : '') + '>' + esc(v.name + ' (' + v.locale + ')') + '</option>')
-    .join('');
-
-  const langs = [['fr-FR', 'Francais'], ['en-US', 'English (US)'], ['en-GB', 'English (UK)'], ['es-ES', 'Espanol'], ['de-DE', 'Deutsch'], ['it-IT', 'Italiano']];
+function renderSettingsPanel(s) {
+  const langs = [['fr-FR', 'Français'], ['en-US', 'English (US)'], ['en-GB', 'English (UK)'], ['es-ES', 'Español'], ['de-DE', 'Deutsch'], ['it-IT', 'Italiano']];
   const langOpts = langs.map(([code, label]) => '<option value="' + code + '"' + (s.language === code ? ' selected' : '') + '>' + label + '</option>').join('');
 
   const models = (state.health && state.health.models) || [];
@@ -497,15 +384,7 @@ function renderSettingsPanel(s, sayVoices) {
 
   const panel = document.querySelector('[data-panel="settings"]');
   panel.innerHTML =
-    '<div class="field"><label>MOT D ACTIVATION</label><input type="text" id="s-wake" value="' + esc(s.wakeWord) + '" /></div>' +
-    '<div class="field"><label>LANGUE</label><select id="s-lang">' + langOpts + '</select></div>' +
-    '<div class="field"><label>MOTEUR VOCAL</label><select id="s-engine">' +
-      '<option value="browser"' + (s.voice.engine === 'browser' ? ' selected' : '') + '>Navigateur (instantane)</option>' +
-      '<option value="say"' + (s.voice.engine === 'say' ? ' selected' : '') + '>macOS say (naturel)</option>' +
-    '</select></div>' +
-    '<div class="field"><label>VOIX NATIVE</label><select id="s-voice"><option value="">auto</option>' + browserVoices + '</select></div>' +
-    '<div class="field"><label>VOIX macOS</label><select id="s-voice-say"><option value="">auto</option>' + sysVoices + '</select></div>' +
-    '<div class="field"><label>VITESSE ' + Number(s.voice.rate).toFixed(2) + '</label><input type="range" id="s-rate" min="0.6" max="1.6" step="0.02" value="' + s.voice.rate + '" /></div>' +
+    '<div class="field"><label>LANGUE DES RÉPONSES</label><select id="s-lang">' + langOpts + '</select></div>' +
     '<div class="field"><label>PERSONNALITE</label><textarea id="s-personality">' + esc(s.personality) + '</textarea></div>' +
     '<div class="row"><div><div class="k">Gratuit uniquement</div><div class="v">ignore tous les modeles payants</div></div>' +
       '<div class="switch' + (s.freeOnly ? ' on' : '') + '" id="s-freeonly"><b></b></div></div>' +
@@ -516,26 +395,12 @@ function renderSettingsPanel(s, sayVoices) {
     '<div class="field" style="margin-top:18px"><label>MODELES</label>' + modelRows + '</div>' +
     '<div class="field"><label>FOURNISSEURS (.env)</label>' + provRows + '</div>';
 
-  panel.querySelector('#s-wake').addEventListener('change', (e) => saveSettings({ wakeWord: e.target.value.trim() }));
   panel.querySelector('#s-lang').addEventListener('change', (e) => {
     state.settings.language = e.target.value;
-    voice.lang = e.target.value;
     saveSettings({ language: e.target.value });
+    toast('Langue des réponses : ' + e.target.value);
   });
-  panel.querySelector('#s-engine').addEventListener('change', (e) => {
-    saveSettings({ voice: { engine: e.target.value } }).then((d) => voice.configure(d.voice));
-  });
-  panel.querySelector('#s-voice').addEventListener('change', (e) => {
-    saveSettings({ voice: { name: e.target.value } }).then((d) => voice.configure(d.voice));
-  });
-  panel.querySelector('#s-voice-say').addEventListener('change', (e) => {
-    saveSettings({ voice: { name: e.target.value } }).then((d) => voice.configure(d.voice));
-  });
-  panel.querySelector('#s-rate').addEventListener('input', (e) => {
-    voice.configure({ rate: Number(e.target.value) });
-    e.target.closest('.field').querySelector('label').textContent = 'VITESSE ' + Number(e.target.value).toFixed(2);
-  });
-  panel.querySelector('#s-rate').addEventListener('change', (e) => saveSettings({ voice: { rate: Number(e.target.value) } }));
+
   panel.querySelector('#s-personality').addEventListener('change', (e) => saveSettings({ personality: e.target.value }));
   panel.querySelector('#s-freeonly').addEventListener('click', async (e) => {
     const on = !e.currentTarget.classList.contains('on');
@@ -543,14 +408,14 @@ function renderSettingsPanel(s, sayVoices) {
     await saveSettings({ freeOnly: on });
     state.health = await fetch('/api/health').then((r) => r.json());
     renderModelPill();
-    toast(on ? 'modeles payants ignores' : 'tous les modeles autorises');
+    toast(on ? 'Seuls les modèles gratuits seront utilisés.' : 'Tous les modèles sont autorisés.');
   });
 
   panel.querySelector('#s-autoapprove').addEventListener('click', async (e) => {
     const on = !e.currentTarget.classList.contains('on');
     e.currentTarget.classList.toggle('on', on);
     await saveSettings({ tools: { autoApproveSensitive: on } });
-    toast(on ? 'confirmations desactivees' : 'confirmations reactivees');
+    toast(on ? 'Attention : plus aucune confirmation ne sera demandée.' : 'Les confirmations sont réactivées.');
   });
 
   fillFreeBlock(panel);
@@ -614,7 +479,7 @@ async function fillFreeBlock(panel) {
   box.querySelector('#s-free-model').addEventListener('change', async (e) => {
     if (!e.target.value) return;
     await saveFreeModel(e.target.value);
-    toast('modele gratuit : ' + e.target.value);
+    toast('Modèle gratuit : ' + e.target.value);
     fillFreeBlock(panel);
   });
 }
@@ -661,21 +526,21 @@ async function fillOllamaBlock(panel) {
 
   box.querySelector('#s-ollama-model').addEventListener('change', async (e) => {
     await saveOllama({ model: e.target.value });
-    toast('ollama : ' + e.target.value);
+    toast('Modèle local : ' + e.target.value);
   });
 
   box.querySelector('#s-ollama-on').addEventListener('click', async (e) => {
     const on = !e.currentTarget.classList.contains('on');
     e.currentTarget.classList.toggle('on', on);
     await saveOllama({ enabled: on });
-    toast(on ? 'ollama active' : 'ollama desactive');
+    toast(on ? 'Ollama activé.' : 'Ollama désactivé.');
   });
 
   box.querySelector('#s-ollama-priority').addEventListener('click', async (e) => {
     const on = !e.currentTarget.classList.contains('on');
     e.currentTarget.classList.toggle('on', on);
     await saveOllama(on ? { role: 'primary', order: 0 } : { role: 'fallback', order: 9 });
-    toast(on ? 'ollama en premier' : 'deepseek en premier');
+    toast(on ? 'Ollama passe en priorité.' : 'Ordre par défaut rétabli.');
   });
 }
 
@@ -691,8 +556,8 @@ function renderAgentsPanel() {
 
   panel.querySelector('#a-pair').addEventListener('click', () => {
     const text = inputEl.value.trim() || state.lastAssistantText.slice(0, 400) || '';
-    if (!text) return toast('ecris d abord une tache');
-    if (state.busy) return toast('deja en cours');
+    if (!text) return toast("Écris d'abord une tâche.");
+    if (state.busy) return toast('Une réponse est déjà en cours.');
     state.busy = true;
     inputEl.value = '';
     setState('thinking');
@@ -746,11 +611,6 @@ btnAgents.addEventListener('click', () => toggleDrawer('agents'));
 fetch('/api/sync').then((r) => r.json()).then(renderSync).catch(() => {});
 
 loadSettings().then(() => {
-  if (window.speechSynthesis) {
-    window.speechSynthesis.onvoiceschanged = () => {
-      if (state.settings) renderSettingsPanel(state.settings, []);
-    };
-  }
   setState('idle');
   inputEl.focus();
 });

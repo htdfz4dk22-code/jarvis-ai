@@ -125,6 +125,8 @@ export function buildSystemPrompt({ query = '', extra = '' } = {}) {
     parts.push('MEMOIRE LONG TERME :\n' + facts.map((f) => '- ' + f.text).join('\n'));
   }
 
+  const LANGS = { 'fr-FR': 'français', 'en-US': 'anglais', 'en-GB': 'anglais', 'es-ES': 'espagnol', 'de-DE': 'allemand', 'it-IT': 'italien' };
+  parts.push("Langue des réponses : " + (LANGS[settings.language] || 'français') + ' (réponds toujours dans cette langue).');
   parts.push('Date et heure : ' + new Date().toLocaleString('fr-FR') + ' (' + Intl.DateTimeFormat().resolvedOptions().timeZone + ')');
   parts.push('Systeme : ' + process.platform + ' / ' + process.arch);
   parts.push(projectContext());

@@ -1,6 +1,6 @@
 # JARVIS AI
 
-Assistant personnel vocal (macOS) : parole → LLM → outils système, avec deux instances DeepSeek coordonnées.
+Assistant personnel en mode texte (macOS) : conversation → LLM → outils système, avec deux agents coordonnés et une cascade de modèles gratuits.
 
 ## Démarrage
 
@@ -11,17 +11,17 @@ cp .env.example .env   # puis mettre DEEPSEEK_API_KEY
 npm start              # http://localhost:7788 (port suivant si occupe)
 ```
 
-Ouvre `http://localhost:7777` dans **Chrome** (Web Speech API requise pour le micro).
+Ouvre `http://localhost:7788` dans un navigateur. Aucune permission micro n'est demandée : l'interface est entièrement textuelle.
 
 ## Premiere utilisation
 
 1. Renseigner `DEEPSEEK_API_KEY` dans `.env`, relancer `npm start`.
-2. Ouvrir l URL dans Chrome, cliquer **MIC** (autoriser le micro).
+2. Ouvrir l'URL, écrire sa demande dans le champ du bas, Entrée.
 3. Dire « Jarvis » puis la demande. **LOOP** = conversation continue sans mot d activation.
-4. **CFG** : langue, voix navigateur/macOS, vitesse, personnalite, modeles, auto-approbation.
+4. **Réglages** : langue des réponses, personnalité, modèles (local, gratuit cloud, payant), auto-approbation.
 5. **AI2** : etat des verrous, changelog, lancement du mode binome.
 
-Raccourcis : `Espace` micro, `/` champ texte, `Echap` interrompt la voix ou ferme un panneau,
+Raccourcis : `/` place le curseur dans le champ, `Echap` ferme un panneau,
 `Entree` autorise une action sensible, `Maj+Entree` la refuse.
 
 ## Travailler a deux

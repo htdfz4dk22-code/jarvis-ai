@@ -2,9 +2,6 @@ import express from 'express';
 import http from 'node:http';
 import path from 'node:path';
 import fs from 'node:fs';
-import crypto from 'node:crypto';
-import { execFile } from 'node:child_process';
-import { promisify } from 'node:util';
 import { WebSocketServer } from 'ws';
 
 import { ROOT, PATHS, ensureDir, getSettings, saveSettings, apiKeyFor, maskKey, PROVIDERS } from './config.js';
@@ -23,7 +20,6 @@ import { listOllamaModels } from './llm/ollama.js';
 import { listFreeModels } from './llm/openrouter.js';
 import { TOOLS } from './tools/index.js';
 
-const pexecFile = promisify(execFile);
 
 /** Identite du code en cours d execution : permet de reperer un clone ou un process en retard. */
 const BUILD = (() => {
@@ -120,43 +116,6 @@ app.get('/api/reviews', (_req, res) => {
   ensureDir(PATHS.reviews);
   const files = fs.readdirSync(PATHS.reviews).filter((f) => f.endsWith('.md')).sort().reverse().slice(0, 30);
   res.json({ reviews: files.map((f) => ({ file: f, content: fs.readFileSync(path.join(PATHS.reviews, f), 'utf8') })) });
-});
-
-/* ---------------------- TTS macOS ---------------------- */
-
-app.get('/api/voices', async (_req, res) => {
-  try {
-    const { stdout } = await pexecFile('say', ['-v', '?']);
-    const voices = stdout.split('\n').filter(Boolean).map((line) => {
-      const m = /^(.{1,40}?)\s{2,}([a-z]{2}_[A-Z]{2})\s+#\s*(.*)$/.exec(line);
-      return m ? { name: m[1].trim(), locale: m[2], sample: m[3] } : null;
-    }).filter(Boolean);
-    res.json({ voices });
-  } catch (err) {
-    res.status(500).json({ error: err.message, voices: [] });
-  }
-});
-
-app.post('/api/tts', async (req, res) => {
-  const { text, voice, rate } = req.body || {};
-  if (!text) return res.status(400).json({ error: 'text requis' });
-  const id = crypto.createHash('sha1').update(String(text) + voice + rate).digest('hex').slice(0, 16);
-  const aiff = path.join(PATHS.state, 'tts', id + '.aiff');
-  const m4a = path.join(PATHS.state, 'tts', id + '.m4a');
-  try {
-    if (!fs.existsSync(m4a)) {
-      const args = [];
-      if (voice) args.push('-v', voice);
-      if (rate) args.push('-r', String(Math.round(180 * Number(rate) || 180)));
-      args.push('-o', aiff, String(text).slice(0, 4000));
-      await pexecFile('say', args, { timeout: 60000 });
-      await pexecFile('afconvert', ['-f', 'm4af', '-d', 'aac', aiff, m4a], { timeout: 60000 });
-      try { fs.rmSync(aiff); } catch { /* ignore */ }
-    }
-    res.json({ url: '/tts/' + id + '.m4a' });
-  } catch (err) {
-    res.status(500).json({ error: 'TTS echoue : ' + err.message });
-  }
 });
 
 /* ---------------------- WebSocket ---------------------- */

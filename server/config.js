@@ -83,10 +83,8 @@ export const DEFAULT_PERSONALITY = [
 ].join(' ');
 
 const DEFAULTS = {
-  wakeWord: 'jarvis',
   language: 'fr-FR',
   personality: DEFAULT_PERSONALITY,
-  voice: { engine: 'browser', name: '', rate: 1.02, pitch: 1, volume: 1 },
   models: [
     { name: 'nemotron-ultra',    provider: 'openrouter', model: 'nvidia/nemotron-3-ultra-550b-a55b:free', role: 'primary', enabled: true, order: 1, free: true },
     { name: 'muse-ember',        provider: 'openrouter', model: 'meta/muse-ember-1.1:free', role: 'fallback', enabled: true, order: 2, free: true },
@@ -102,7 +100,6 @@ const DEFAULTS = {
   tools: { autoApproveSafe: true, autoApproveSensitive: false, shellTimeoutMs: 60000 },
   memory: { maxContextMessages: 24, longTermPerTurn: 6 },
   sync: { enabled: true, intervalMs: 300000 },
-  voiceMode: false,
 };
 
 function deepMerge(base, patch) {

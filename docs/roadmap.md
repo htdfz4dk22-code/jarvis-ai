@@ -2,11 +2,11 @@
 
 Mis a jour par rotation (une semaine chacun). Annonce la reprise dans ton journal avant de reecrire.
 
-## Maintenant - v0.2 (fiabilite vocale)
+## Maintenant - v0.2 (fiabilite)
 
-- [ ] Cle DeepSeek validee et premier echange vocal complet
+- [ ] Modele gratuit cloud validee (cle OpenRouter) et premier echange complet
 - [ ] Mode binome teste sur une vraie tache
-- [ ] Reprise propre apres coupure micro (Chrome endort la reco apres ~60 s)
+- [ ] Historique: reprise propre apres rechargement de page
 - [ ] Latence percue : mesurer premier token -> premiere syllabe
 
 ## Ensuite - v0.3 (memoire et taches)
@@ -24,5 +24,5 @@ Mis a jour par rotation (une semaine chacun). Annonce la reprise dans ton journa
 ## Idees non tranchees
 
 - STT local (whisper.cpp) pour supprimer la dependance a Chrome
-- Voix clonee ou ElevenLabs en option
+- Voix optionnelle (hors perimetre actuel)
 - Un troisieme agent dedie aux tests
