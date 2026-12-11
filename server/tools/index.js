@@ -3,6 +3,8 @@ import * as S from './system.js';
 import { lockFile, unlockFile, assertWritable, logChange, readChangelog, sendMessage, inbox, readLocks } from '../agents/coordinator.js';
 import { listFacts } from '../memory/store.js';
 import * as collab from './collab.js';
+import { projectDigest } from '../memory/project.js';
+import { envCheck } from './setup.js';
 
 const str = (description, extra = {}) => ({ type: 'string', description, ...extra });
 const num = (description) => ({ type: 'number', description });
@@ -223,6 +225,20 @@ export const TOOLS = [
     sensitive: false,
     parameters: { type: 'object', properties: {} },
     handler: async () => ({ facts: listFacts() }),
+  },
+  {
+    name: 'project_digest',
+    description: 'Etat complet du depot : branche, fichiers modifies, commits, arborescence, taches ouvertes. A appeler avant toute modification du code.',
+    sensitive: false,
+    parameters: { type: 'object', properties: { fresh: { type: 'boolean', description: 'Ignorer le cache de 30 s' } } },
+    handler: async (args) => projectDigest(!!args.fresh),
+  },
+  {
+    name: 'env_check',
+    description: 'Diagnostique les acces : cle API du modele (ping reel), authentification GitHub, remote, branche, JARVIS_USER.',
+    sensitive: false,
+    parameters: { type: 'object', properties: { ping: { type: 'boolean', description: 'Tester la cle API (defaut true)' } } },
+    handler: (args) => envCheck({ ping: args.ping !== false }),
   },
   {
     name: 'task_list',

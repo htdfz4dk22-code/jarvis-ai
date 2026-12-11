@@ -34,7 +34,10 @@ check('board de taches lisible', tasks.ok === true && typeof tasks.output.counts
 const status = await executeTool('git_status', {}, ctx);
 check('depot git detecte', status.ok === true && status.output.branch !== 'hors depot', status);
 
-check('system prompt', buildSystemPrompt({ query: 'smoke' }).length > 200);
+const sys = buildSystemPrompt({ query: 'smoke' });
+check('system prompt', sys.length > 200);
+check('contexte depot dans le prompt', /DEPOT COURANT/.test(sys) && /Taches ouvertes|Aucune tache/.test(sys));
+check('outils contexte/diagnostic', ['project_digest', 'env_check', 'git_status', 'task_add'].every((n) => schemas.some((s) => s.function.name === n)));
 
 console.log(fails ? '\n' + fails + ' echec(s)' : '\ntout est vert');
 process.exit(fails ? 1 : 0);

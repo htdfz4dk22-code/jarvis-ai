@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { PATHS, appendJsonl, ensureDir, getSettings, readJson, readJsonl, writeJson } from '../config.js';
+import { projectContext } from './project.js';
 
 const STOPWORDS = new Set(('le la les un une des du de d et ou a au aux en dans pour par sur avec sans ce cet cette ces il elle ils elles je tu nous vous on est sont etre avoir ai as a avons avez ont mon ma mes ton ta tes son sa ses que qui quoi dont y ne pas plus moins tres trop aussi mais donc or ni car si comme quand alors leur leurs notre votre se sa sauf sous vers chez entre depuis pendant avant apres tout tous toute toutes autre autres meme encore deja ici la-bas ' +
   'the a an and or of to in on for with without this that these those is are was were be been i you he she it we they my your his her its our their not no yes do does did so but if then than as at by from').split(/\s+/));
@@ -126,6 +127,7 @@ export function buildSystemPrompt({ query = '', extra = '' } = {}) {
 
   parts.push('Date et heure : ' + new Date().toLocaleString('fr-FR') + ' (' + Intl.DateTimeFormat().resolvedOptions().timeZone + ')');
   parts.push('Systeme : ' + process.platform + ' / ' + process.arch);
+  parts.push(projectContext());
   if (extra) parts.push(extra);
 
   return parts.join('\n\n');
