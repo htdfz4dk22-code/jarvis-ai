@@ -64,6 +64,37 @@ if grep -q '^JARVIS_USER=$' .env 2>/dev/null; then
   fi
 fi
 
+# 4bis. acces GitHub
+GH_OK=0
+if command -v gh >/dev/null 2>&1 && gh auth status >/dev/null 2>&1; then
+  GH_OK=1
+  echo "  ok   GitHub : connecte via gh"
+fi
+if [ "$GH_OK" = "0" ] && grep -qE '^GITHUB_TOKEN=.{20,}' .env 2>/dev/null; then
+  GH_OK=1
+  echo "  ok   GitHub : token present dans .env"
+fi
+if [ "$GH_OK" = "0" ]; then
+  echo ""
+  echo "  Acces GitHub absent : JARVIS pourra lire le code mais pas le synchroniser."
+  echo "  Deux options :"
+  echo "    - installer gh puis 'gh auth login'   (recommande)"
+  echo "    - creer un token sur https://github.com/settings/tokens (scope: repo)"
+  printf "  Coller un token maintenant (Entree pour ignorer) : "
+  read -rs TOK; echo ""
+  if [ -n "$TOK" ]; then
+    awk -v t="$TOK" '
+      /^GITHUB_TOKEN=/ { print "GITHUB_TOKEN=" t; done=1; next }
+      { print }
+      END { if (!done) print "GITHUB_TOKEN=" t }
+    ' .env > .env.tmp && mv .env.tmp .env
+    chmod 600 .env
+    echo "  ok   token GitHub enregistre"
+  else
+    echo "  --   ignore : la synchro restera indisponible"
+  fi
+fi
+
 # 5. dependances
 if [ ! -d node_modules ]; then
   echo ""
