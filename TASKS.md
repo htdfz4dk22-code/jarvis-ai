@@ -5,11 +5,11 @@ Un `!!` en debut de description = priorite haute. Ce fichier est versionne : il 
 
 ## A faire
 
-- [ ] (dev) Renseigner DEEPSEEK_API_KEY dans .env et valider un premier echange vocal
+- [ ] (martial) Renseigner DEEPSEEK_API_KEY dans .env et valider un premier echange vocal
 - [ ] (dev) Tester le mode binome (onglet AI2) sur une tache reelle
 - [ ] (invite) Lire README.md section "Travailler a deux"
 
 ## Fait
 
 - [x] (dev) Serveur, voix, outils, coordination des deux agents
-- [ ] (martial) !! brancher le remote git partage
+- [x] (martial) !! brancher le remote git partage
