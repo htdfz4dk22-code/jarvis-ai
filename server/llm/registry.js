@@ -1,4 +1,4 @@
-import { PROVIDERS, apiKeyFor, getSettings } from '../config.js';
+import { PROVIDERS, apiKeyFor, getSettings, providerBaseUrl } from '../config.js';
 import { streamChat, LLMError } from './provider.js';
 
 export function describeModel(m) {
@@ -64,7 +64,7 @@ export async function runWithFallback({ role, preferred, messages, tools, temper
       let usage = null;
 
       for await (const evt of streamChat({
-        baseUrl: def.baseUrl,
+        baseUrl: providerBaseUrl(candidate.provider),
         apiKey: apiKeyFor(candidate.provider),
         model: candidate.model,
         messages,

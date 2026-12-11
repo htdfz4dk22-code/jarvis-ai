@@ -64,6 +64,17 @@ Puis, a chaque session : `npm run sync` (pull --rebase, install, liste des tache
     server/tools/            outils système + gate d'approbation
     .jarvis/                 état local : settings, clés de verrou, changelog, mailbox
 
+## Modeles : cloud et local
+
+DeepSeek est le modele par defaut, mais JARVIS tourne **sans aucune cle API** avec Ollama :
+
+    ollama serve            # si pas deja lance
+    ollama pull llama3.2    # ou mistral, qwen2.5, gemma3...
+
+Panneau `CFG` -> **MODELE LOCAL (OLLAMA)** : choisir le modele, l activer, et cocher
+"Prioritaire sur DeepSeek" pour qu il passe devant. Les modeles installes sont detectes
+automatiquement. Si Ollama est arrete, JARVIS bascule sur DeepSeek sans rien demander.
+
 ## Synchronisation automatique
 
 JARVIS se synchronise avec GitHub tout seul : `git pull --rebase --autostash` puis `push`,

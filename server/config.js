@@ -69,6 +69,7 @@ export const PROVIDERS = {
   openrouter: { label: 'OpenRouter',    baseUrl: 'https://openrouter.ai/api/v1',     apiKeyEnv: 'OPENROUTER_API_KEY' },
   groq:       { label: 'Groq',          baseUrl: 'https://api.groq.com/openai/v1',   apiKeyEnv: 'GROQ_API_KEY' },
   moonshot:   { label: 'Moonshot',      baseUrl: 'https://api.moonshot.ai/v1',       apiKeyEnv: 'MOONSHOT_API_KEY' },
+  ollama:     { label: 'Ollama (local)', baseUrl: 'http://127.0.0.1:11434/v1',        apiKeyEnv: 'OLLAMA_API_KEY', needsKey: false },
 };
 
 export const DEFAULT_PERSONALITY = [
@@ -90,6 +91,7 @@ const DEFAULTS = {
     { name: 'deepseek-reasoner', provider: 'deepseek', model: 'deepseek-reasoner', role: 'auditor',  enabled: true, order: 2 },
     { name: 'gpt-4o-mini',       provider: 'openai',   model: 'gpt-4o-mini',       role: 'fallback', enabled: false, order: 3 },
     { name: 'llama-3.3-70b',     provider: 'groq',     model: 'llama-3.3-70b-versatile', role: 'fallback', enabled: false, order: 4 },
+    { name: 'ollama-local',      provider: 'ollama',   model: 'llama3.2',          role: 'fallback', enabled: true, order: 9 },
   ],
   agents: { dev: 'deepseek-chat', auditor: 'deepseek-reasoner' },
   tools: { autoApproveSafe: true, autoApproveSensitive: false, shellTimeoutMs: 60000 },
@@ -130,7 +132,18 @@ export function saveSettings(patch) {
 export function apiKeyFor(provider) {
   const def = PROVIDERS[provider];
   if (!def) return '';
+  if (def.needsKey === false) return (process.env[def.apiKeyEnv] || 'local').trim();
   return (process.env[def.apiKeyEnv] || '').trim();
+}
+
+export function providerBaseUrl(provider) {
+  const def = PROVIDERS[provider];
+  if (!def) return '';
+  if (provider === 'ollama') {
+    const host = (process.env.OLLAMA_HOST || '').trim().replace(/\/+$/, '');
+    if (host) return host.startsWith('http') ? host + '/v1' : 'http://' + host + '/v1';
+  }
+  return def.baseUrl;
 }
 
 export function maskKey(key) {

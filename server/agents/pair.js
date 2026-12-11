@@ -4,7 +4,7 @@ import { PATHS, ensureDir, getSettings } from '../config.js';
 import { runAgent } from './agent.js';
 import { complete } from '../llm/provider.js';
 import { buildChain } from '../llm/registry.js';
-import { PROVIDERS, apiKeyFor } from '../config.js';
+import { PROVIDERS, apiKeyFor, providerBaseUrl } from '../config.js';
 import { logChange, readChangelog, sendMessage, inbox } from './coordinator.js';
 import { buildSystemPrompt } from '../memory/store.js';
 
@@ -52,7 +52,7 @@ export async function runPair({ task, sessionId = 'pair', emit = () => {}, signa
 
     try {
       const res = await complete({
-        baseUrl: def.baseUrl,
+        baseUrl: providerBaseUrl(model.provider),
         apiKey: apiKeyFor(model.provider),
         model: model.model,
         messages: [

@@ -6,6 +6,7 @@ import * as collab from './collab.js';
 import { projectDigest } from '../memory/project.js';
 import { envCheck } from './setup.js';
 import { syncOnce, syncState } from '../sync.js';
+import { listOllamaModels } from '../llm/ollama.js';
 
 const str = (description, extra = {}) => ({ type: 'string', description, ...extra });
 const num = (description) => ({ type: 'number', description });
@@ -294,6 +295,13 @@ export const TOOLS = [
       logChange({ agent: ctx.agent, action: 'commit', summary: res.head || res.message });
       return res;
     },
+  },
+  {
+    name: 'ollama_models',
+    description: 'Liste les modeles installes sur l instance Ollama locale (127.0.0.1:11434).',
+    sensitive: false,
+    parameters: { type: 'object', properties: {} },
+    handler: async () => listOllamaModels(),
   },
   {
     name: 'sync_now',

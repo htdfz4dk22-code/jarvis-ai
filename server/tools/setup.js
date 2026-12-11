@@ -2,7 +2,7 @@ import { execFile } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { promisify } from 'node:util';
-import { ROOT, WORKSPACE, apiKeyFor, getSettings } from '../config.js';
+import { ROOT, WORKSPACE, apiKeyFor, getSettings, providerBaseUrl } from '../config.js';
 
 const pexecFile = promisify(execFile);
 
@@ -88,7 +88,7 @@ async function checkLLM() {
     };
   }
   const primary = withKey[0];
-  const def = { deepseek: 'https://api.deepseek.com/v1', openai: 'https://api.openai.com/v1', openrouter: 'https://openrouter.ai/api/v1', groq: 'https://api.groq.com/openai/v1', moonshot: 'https://api.moonshot.ai/v1' }[primary.provider];
+  const def = providerBaseUrl(primary.provider);
   try {
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), 8000);

@@ -509,6 +509,7 @@ function renderSettingsPanel(s, sayVoices) {
     '<div class="field"><label>PERSONNALITE</label><textarea id="s-personality">' + esc(s.personality) + '</textarea></div>' +
     '<div class="row"><div><div class="k">Auto-approuver les actions sensibles</div><div class="v danger">risque : plus aucune confirmation</div></div>' +
       '<div class="switch' + (s.tools.autoApproveSensitive ? ' on' : '') + '" id="s-autoapprove"><b></b></div></div>' +
+    '<div class="field"><label>MOD&Egrave;LE LOCAL (OLLAMA)</label><div id="s-ollama-box"><div class="v">detection...</div></div></div>' +
     '<div class="field" style="margin-top:18px"><label>MODELES</label>' + modelRows + '</div>' +
     '<div class="field"><label>FOURNISSEURS (.env)</label>' + provRows + '</div>';
 
@@ -540,6 +541,8 @@ function renderSettingsPanel(s, sayVoices) {
     toast(on ? 'confirmations desactivees' : 'confirmations reactivees');
   });
 
+  fillOllamaBlock(panel);
+
   panel.querySelectorAll('[data-model]').forEach((el) => {
     el.addEventListener('click', async () => {
       const name = el.getAttribute('data-model');
@@ -550,6 +553,66 @@ function renderSettingsPanel(s, sayVoices) {
       state.health = await fetch('/api/health').then((r) => r.json());
       renderModelPill();
     });
+  });
+}
+
+/* ---------------- ollama ---------------- */
+function ollamaEntry() {
+  const models = (state.settings && state.settings.models) || [];
+  return models.find((m) => m.provider === 'ollama') || null;
+}
+
+async function saveOllama(patch) {
+  const models = ((state.settings && state.settings.models) || []).slice();
+  const idx = models.findIndex((m) => m.provider === 'ollama');
+  const base = idx >= 0 ? models[idx] : { name: 'ollama-local', provider: 'ollama', model: 'llama3.2', role: 'fallback', enabled: true, order: 9 };
+  const next = { ...base, ...patch };
+  if (idx >= 0) models[idx] = next; else models.push(next);
+  const saved = await saveSettings({ models });
+  state.health = await fetch('/api/health').then((r) => r.json());
+  renderModelPill();
+  return saved;
+}
+
+async function fillOllamaBlock(panel) {
+  const box = panel.querySelector('#s-ollama-box');
+  if (!box) return;
+  const info = await fetch('/api/ollama').then((r) => r.json()).catch(() => ({ up: false, models: [], error: 'serveur injoignable' }));
+  const entry = ollamaEntry() || { model: '', enabled: true, role: 'fallback' };
+
+  if (!info.up) {
+    box.innerHTML = '<div class="v danger">Ollama non d&eacute;tect&eacute; (' + esc(info.error || '') + ')</div>' +
+      '<div class="v">Lance <b>ollama serve</b> puis <b>ollama pull llama3.2</b>, et rouvre ce panneau.</div>';
+    return;
+  }
+
+  const options = info.models.map((m) =>
+    '<option value="' + esc(m.name) + '"' + (entry.model === m.name || entry.model + ':latest' === m.name ? ' selected' : '') + '>' +
+    esc(m.name + (m.params ? ' - ' + m.params : '') + (m.sizeGb ? ' - ' + m.sizeGb + ' Go' : '')) + '</option>').join('');
+
+  box.innerHTML =
+    '<div class="v">' + info.models.length + ' mod&egrave;le(s) install&eacute;(s) sur ' + esc(info.baseUrl) + '</div>' +
+    '<select id="s-ollama-model" style="width:100%;margin-top:8px;background:rgba(7,16,25,0.9);border:1px solid var(--line);border-radius:8px;padding:9px 11px;color:var(--text)">' + options + '</select>' +
+    '<div class="row"><span class="k">Actif</span><div class="switch' + (entry.enabled ? ' on' : '') + '" id="s-ollama-on"><b></b></div></div>' +
+    '<div class="row"><span class="k">Prioritaire sur DeepSeek</span><div class="switch' + (entry.role === 'primary' ? ' on' : '') + '" id="s-ollama-priority"><b></b></div></div>';
+
+  box.querySelector('#s-ollama-model').addEventListener('change', async (e) => {
+    await saveOllama({ model: e.target.value });
+    toast('ollama : ' + e.target.value);
+  });
+
+  box.querySelector('#s-ollama-on').addEventListener('click', async (e) => {
+    const on = !e.currentTarget.classList.contains('on');
+    e.currentTarget.classList.toggle('on', on);
+    await saveOllama({ enabled: on });
+    toast(on ? 'ollama active' : 'ollama desactive');
+  });
+
+  box.querySelector('#s-ollama-priority').addEventListener('click', async (e) => {
+    const on = !e.currentTarget.classList.contains('on');
+    e.currentTarget.classList.toggle('on', on);
+    await saveOllama(on ? { role: 'primary', order: 0 } : { role: 'fallback', order: 9 });
+    toast(on ? 'ollama en premier' : 'deepseek en premier');
   });
 }
 
