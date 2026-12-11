@@ -11,6 +11,7 @@ const stateLabel = $('#state-label');
 const wakeHint = $('#wake-hint');
 const modelPill = $('#model-pill');
 const connPill = $('#conn-pill');
+const syncPill = $('#sync-pill');
 const btnMic = $('#btn-mic');
 const btnVoice = $('#btn-voice');
 const btnAgents = $('#btn-agents');
@@ -272,6 +273,19 @@ function handleEvent(evt) {
       if (evt.usage) notice('tokens ' + (evt.usage.total_tokens || '?') + ' via ' + evt.model);
       break;
 
+    case 'sync':
+      renderSync(evt);
+      break;
+
+    case 'sync_changed':
+      notice(evt.message);
+      break;
+
+    case 'sync_error':
+      renderSync({ ok: false, error: evt.message });
+      notice('synchro : ' + evt.message, 'danger');
+      break;
+
     case 'error':
       state.busy = false;
       notice('erreur : ' + evt.message, 'danger');
@@ -285,6 +299,36 @@ function handleEvent(evt) {
       break;
   }
 }
+
+/* ---------------- sync ---------------- */
+function renderSync(s) {
+  if (!s) { syncPill.textContent = 'sync'; syncPill.className = 'pill pill-dim'; return; }
+  const time = s.at ? new Date(s.at).toLocaleTimeString().slice(0, 5) : '--:--';
+  if (s.ok === false) {
+    syncPill.textContent = 'sync KO';
+    syncPill.className = 'pill pill-err';
+    syncPill.title = s.error || 'synchronisation impossible';
+    return;
+  }
+  const marks = [];
+  if (s.behind > 0) marks.push('\\u2193' + s.behind);
+  if (s.ahead > 0) marks.push('\\u2191' + s.ahead);
+  syncPill.textContent = 'sync ' + (marks.length ? marks.join(' ') : 'ok') + ' ' + time;
+  syncPill.className = 'pill ' + (s.behind > 0 ? 'pill-dim' : 'pill-ok');
+  syncPill.title = 'Derniere synchro : ' + (s.reason || 'auto') + (s.error ? ' - ' + s.error : '');
+}
+
+syncPill.addEventListener('click', async () => {
+  syncPill.textContent = 'sync...';
+  syncPill.className = 'pill pill-dim';
+  try {
+    const res = await fetch('/api/sync', { method: 'POST' }).then((r) => r.json());
+    renderSync(res);
+    toast(res.ok ? (res.changed ? 'nouveaux commits recuperes' : 'deja a jour') : 'echec : ' + (res.error || '').slice(0, 80));
+  } catch (err) {
+    toast('echec de synchro');
+  }
+});
 
 function renderModelPill() {
   const active = (state.models || []).filter((m) => m.enabled && m.hasKey);
@@ -573,6 +617,8 @@ btnSettings.addEventListener('click', () => toggleDrawer('settings'));
 btnAgents.addEventListener('click', () => toggleDrawer('agents'));
 
 /* ---------------- boot ---------------- */
+fetch('/api/sync').then((r) => r.json()).then(renderSync).catch(() => {});
+
 loadSettings().then(() => {
   if (window.speechSynthesis) {
     window.speechSynthesis.onvoiceschanged = () => {

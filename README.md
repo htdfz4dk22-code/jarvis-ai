@@ -64,6 +64,18 @@ Puis, a chaque session : `npm run sync` (pull --rebase, install, liste des tache
     server/tools/            outils système + gate d'approbation
     .jarvis/                 état local : settings, clés de verrou, changelog, mailbox
 
+## Synchronisation automatique
+
+JARVIS se synchronise avec GitHub tout seul : `git pull --rebase --autostash` puis `push`,
+toutes les 5 minutes et au demarrage. Une pastille en haut a droite montre l etat
+(`sync ok 12:01`, `sync \u21931` = 1 commit de retard, `sync KO` = conflit ou auth).
+
+- Il ne **commit jamais** a ta place : seuls tes commits sont pousses.
+- En cas de conflit, il s arrete, annule le rebase et t alerte. Aucune resolution automatique.
+- Reglable dans `.jarvis/settings.json` : `sync.enabled`, `sync.intervalMs`.
+- Manuel : cliquer la pastille, `POST /api/sync`, ou `npm run sync`.
+- En conversation : outil `sync_now`, etat via `sync_state`.
+
 ## Coordination des deux agents
 
 - `agentA` = développeur principal, `agentB` = architecte/auditeur.

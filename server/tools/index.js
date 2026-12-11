@@ -5,6 +5,7 @@ import { listFacts } from '../memory/store.js';
 import * as collab from './collab.js';
 import { projectDigest } from '../memory/project.js';
 import { envCheck } from './setup.js';
+import { syncOnce, syncState } from '../sync.js';
 
 const str = (description, extra = {}) => ({ type: 'string', description, ...extra });
 const num = (description) => ({ type: 'number', description });
@@ -293,6 +294,20 @@ export const TOOLS = [
       logChange({ agent: ctx.agent, action: 'commit', summary: res.head || res.message });
       return res;
     },
+  },
+  {
+    name: 'sync_now',
+    description: 'Synchronise immediatement avec GitHub (pull --rebase puis push). Sans conflit, sans risque. A utiliser avant de commencer a travailler.',
+    sensitive: false,
+    parameters: { type: 'object', properties: { push: { type: 'boolean', description: 'Pousser apres le pull (defaut true)' } } },
+    handler: async (args) => syncOnce({ push: args.push !== false, reason: 'tool' }),
+  },
+  {
+    name: 'sync_state',
+    description: 'Etat de la synchronisation : dernier passage, commits d avance ou de retard, derniere erreur.',
+    sensitive: false,
+    parameters: { type: 'object', properties: {} },
+    handler: async () => syncState(),
   },
   {
     name: 'git_sync',

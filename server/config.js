@@ -94,6 +94,7 @@ const DEFAULTS = {
   agents: { dev: 'deepseek-chat', auditor: 'deepseek-reasoner' },
   tools: { autoApproveSafe: true, autoApproveSensitive: false, shellTimeoutMs: 60000 },
   memory: { maxContextMessages: 24, longTermPerTurn: 6 },
+  sync: { enabled: true, intervalMs: 300000 },
   voiceMode: false,
 };
 

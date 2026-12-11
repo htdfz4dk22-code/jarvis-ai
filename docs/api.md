@@ -12,6 +12,8 @@ Tout changement ici casse l autre poste : ajoute en fin de section, ne renomme p
 | DELETE | `/api/history?session=` | vide une session |
 | GET | `/api/memory` | faits long terme |
 | POST | `/api/memory` | `{ text, tags }` |
+| GET | `/api/sync` | etat de la synchronisation git |
+| POST | `/api/sync` | declenche un pull --rebase + push |
 | GET | `/api/coord` | verrous, changelog, mailbox |
 | GET | `/api/reviews` | rapports du mode binome |
 | GET | `/api/voices` | voix macOS (`say -v ?`) |

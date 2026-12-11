@@ -18,6 +18,7 @@ import { runAgent } from './agents/agent.js';
 import { runPair } from './agents/pair.js';
 import { requestApproval, resolveApproval } from './agents/approvals.js';
 import { status as coordStatus, readChangelog } from './agents/coordinator.js';
+import { startAutoSync, syncOnce, syncState } from './sync.js';
 import { TOOLS } from './tools/index.js';
 
 const pexecFile = promisify(execFile);
@@ -94,6 +95,13 @@ app.post('/api/memory', (req, res) => {
   res.json({ fact: rememberFact(text, tags) });
 });
 
+app.get('/api/sync', (_req, res) => res.json(syncState()));
+
+app.post('/api/sync', async (_req, res) => {
+  const result = await syncOnce({ reason: 'api' });
+  res.json(result);
+});
+
 app.get('/api/coord', (_req, res) => res.json(coordStatus()));
 
 app.get('/api/changelog', (req, res) => res.json({ entries: readChangelog(Number(req.query.limit) || 100) }));
@@ -144,6 +152,14 @@ app.post('/api/tts', async (req, res) => {
 /* ---------------------- WebSocket ---------------------- */
 
 const wss = new WebSocketServer({ server, path: '/ws' });
+
+function broadcast(payload) {
+  wss.clients.forEach((client) => {
+    if (client.readyState === 1) {
+      try { client.send(JSON.stringify(payload)); } catch { /* ignore */ }
+    }
+  });
+}
 // ws relaie les erreurs du serveur HTTP : sans listener, le process meurt (EADDRINUSE).
 wss.on('error', (err) => {
   if (err.code !== 'EADDRINUSE') console.error('  websocket :', err.message);
@@ -259,6 +275,8 @@ server.on('listening', () => {
   console.log('  JARVIS  ->  http://localhost:' + port);
   console.log('  modeles actifs : ' + (models.map((m) => m.name).join(', ') || 'AUCUN (renseigne DEEPSEEK_API_KEY dans .env)'));
   console.log('  outils : ' + TOOLS.length);
+  const sync = startAutoSync({ emit: broadcast });
+  console.log('  synchro : ' + (sync.enabled ? 'toutes les ' + Math.round(sync.intervalMs / 60000) + ' min' : 'desactivee'));
   console.log('');
 });
 
