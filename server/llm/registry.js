@@ -11,6 +11,7 @@ export function describeModel(m) {
     role: m.role,
     enabled: !!m.enabled,
     hasKey: !!apiKeyFor(m.provider),
+    free: isFreeModel(m),
   };
 }
 
@@ -27,8 +28,20 @@ export function resolveModel(name) {
  * Ordre de tentative : role demande d abord, puis le reste des modeles actifs.
  * Seuls les modeles actives ET dotes d une cle sont retenus.
  */
+export function isFreeModel(m) {
+  if (!m) return false;
+  if (m.free === true) return true;
+  if (m.provider === 'ollama') return true;
+  return /:free$/.test(String(m.model || ''));
+}
+
 export function buildChain(role) {
-  const models = getSettings().models.filter((m) => m.enabled && apiKeyFor(m.provider));
+  const settings = getSettings();
+  const models = settings.models.filter((m) => {
+    if (!m.enabled || !apiKeyFor(m.provider)) return false;
+    if (settings.freeOnly && !isFreeModel(m)) return false;
+    return true;
+  });
   const sorted = [...models].sort((a, b) => (a.order ?? 99) - (b.order ?? 99));
   if (!role) return sorted;
   return [...sorted.filter((m) => m.role === role), ...sorted.filter((m) => m.role !== role)];

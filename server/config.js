@@ -70,6 +70,7 @@ export const PROVIDERS = {
   groq:       { label: 'Groq',          baseUrl: 'https://api.groq.com/openai/v1',   apiKeyEnv: 'GROQ_API_KEY' },
   moonshot:   { label: 'Moonshot',      baseUrl: 'https://api.moonshot.ai/v1',       apiKeyEnv: 'MOONSHOT_API_KEY' },
   ollama:     { label: 'Ollama (local)', baseUrl: 'http://127.0.0.1:11434/v1',        apiKeyEnv: 'OLLAMA_API_KEY', needsKey: false },
+  gemini:     { label: 'Google Gemini',  baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai', apiKeyEnv: 'GEMINI_API_KEY' },
 };
 
 export const DEFAULT_PERSONALITY = [
@@ -87,12 +88,15 @@ const DEFAULTS = {
   personality: DEFAULT_PERSONALITY,
   voice: { engine: 'browser', name: '', rate: 1.02, pitch: 1, volume: 1 },
   models: [
-    { name: 'deepseek-chat',     provider: 'deepseek', model: 'deepseek-chat',     role: 'primary',  enabled: true, order: 1 },
-    { name: 'deepseek-reasoner', provider: 'deepseek', model: 'deepseek-reasoner', role: 'auditor',  enabled: true, order: 2 },
-    { name: 'gpt-4o-mini',       provider: 'openai',   model: 'gpt-4o-mini',       role: 'fallback', enabled: false, order: 3 },
-    { name: 'llama-3.3-70b',     provider: 'groq',     model: 'llama-3.3-70b-versatile', role: 'fallback', enabled: false, order: 4 },
-    { name: 'ollama-local',      provider: 'ollama',   model: 'llama3.2',          role: 'fallback', enabled: true, order: 9 },
+    { name: 'ollama-local',      provider: 'ollama',   model: 'llama3.2',          role: 'primary',  enabled: true,  order: 0, free: true },
+    { name: 'gemini-flash',      provider: 'gemini',   model: 'gemini-2.0-flash',  role: 'primary',  enabled: false, order: 1, free: true },
+    { name: 'groq-llama-70b',    provider: 'groq',     model: 'llama-3.3-70b-versatile', role: 'fallback', enabled: false, order: 2, free: true },
+    { name: 'openrouter-free',   provider: 'openrouter', model: 'meta-llama/llama-3.3-70b-instruct:free', role: 'fallback', enabled: false, order: 3, free: true },
+    { name: 'deepseek-chat',     provider: 'deepseek', model: 'deepseek-chat',     role: 'fallback', enabled: false, order: 5 },
+    { name: 'deepseek-reasoner', provider: 'deepseek', model: 'deepseek-reasoner', role: 'auditor',  enabled: false, order: 6 },
+    { name: 'gpt-4o-mini',       provider: 'openai',   model: 'gpt-4o-mini',       role: 'fallback', enabled: false, order: 7 },
   ],
+  freeOnly: true,
   agents: { dev: 'deepseek-chat', auditor: 'deepseek-reasoner' },
   tools: { autoApproveSafe: true, autoApproveSensitive: false, shellTimeoutMs: 60000 },
   memory: { maxContextMessages: 24, longTermPerTurn: 6 },

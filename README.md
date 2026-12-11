@@ -64,6 +64,20 @@ Puis, a chaque session : `npm run sync` (pull --rebase, install, liste des tache
     server/tools/            outils système + gate d'approbation
     .jarvis/                 état local : settings, clés de verrou, changelog, mailbox
 
+## Gratuit uniquement
+
+Par defaut JARVIS refuse les modeles payants (`freeOnly: true`). Seuls tournent :
+
+| Fournisseur | Palier gratuit | Cle |
+|---|---|---|
+| Ollama local | illimite, hors ligne | aucune |
+| Google Gemini flash | quota gratuit mensuel | `GEMINI_API_KEY` (aistudio.google.com) |
+| Groq llama-70b | quota gratuit journalier | `GROQ_API_KEY` (console.groq.com) |
+| OpenRouter `:free` | modeles suffixes `:free` | `OPENROUTER_API_KEY` |
+
+Le panneau `CFG` affiche pour chaque modele `gratuit` ou `payant`, et l interrupteur
+**Gratuit uniquement** les filtre. Le decocher reautorise DeepSeek / OpenAI si une cle existe.
+
 ## Modeles : cloud et local
 
 DeepSeek est le modele par defaut, mais JARVIS tourne **sans aucune cle API** avec Ollama :

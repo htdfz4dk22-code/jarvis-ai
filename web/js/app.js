@@ -488,7 +488,7 @@ function renderSettingsPanel(s, sayVoices) {
   const models = (state.health && state.health.models) || [];
   const modelRows = models.map((m) => {
     return '<div class="row"><div><div class="k">' + esc(m.name) + '</div>' +
-      '<div class="v">' + esc(m.providerLabel + ' / ' + m.role) + (m.hasKey ? '' : ' - pas de cle') + '</div></div>' +
+      '<div class="v">' + esc(m.providerLabel + ' / ' + m.role) + (m.free ? ' - gratuit' : ' - payant') + (m.hasKey ? '' : ' - pas de cle') + '</div></div>' +
       '<div class="switch' + (m.enabled ? ' on' : '') + '" data-model="' + esc(m.name) + '"><b></b></div></div>';
   }).join('');
 
@@ -507,6 +507,8 @@ function renderSettingsPanel(s, sayVoices) {
     '<div class="field"><label>VOIX macOS</label><select id="s-voice-say"><option value="">auto</option>' + sysVoices + '</select></div>' +
     '<div class="field"><label>VITESSE ' + Number(s.voice.rate).toFixed(2) + '</label><input type="range" id="s-rate" min="0.6" max="1.6" step="0.02" value="' + s.voice.rate + '" /></div>' +
     '<div class="field"><label>PERSONNALITE</label><textarea id="s-personality">' + esc(s.personality) + '</textarea></div>' +
+    '<div class="row"><div><div class="k">Gratuit uniquement</div><div class="v">ignore tous les modeles payants</div></div>' +
+      '<div class="switch' + (s.freeOnly ? ' on' : '') + '" id="s-freeonly"><b></b></div></div>' +
     '<div class="row"><div><div class="k">Auto-approuver les actions sensibles</div><div class="v danger">risque : plus aucune confirmation</div></div>' +
       '<div class="switch' + (s.tools.autoApproveSensitive ? ' on' : '') + '" id="s-autoapprove"><b></b></div></div>' +
     '<div class="field"><label>MOD&Egrave;LE LOCAL (OLLAMA)</label><div id="s-ollama-box"><div class="v">detection...</div></div></div>' +
@@ -534,6 +536,15 @@ function renderSettingsPanel(s, sayVoices) {
   });
   panel.querySelector('#s-rate').addEventListener('change', (e) => saveSettings({ voice: { rate: Number(e.target.value) } }));
   panel.querySelector('#s-personality').addEventListener('change', (e) => saveSettings({ personality: e.target.value }));
+  panel.querySelector('#s-freeonly').addEventListener('click', async (e) => {
+    const on = !e.currentTarget.classList.contains('on');
+    e.currentTarget.classList.toggle('on', on);
+    await saveSettings({ freeOnly: on });
+    state.health = await fetch('/api/health').then((r) => r.json());
+    renderModelPill();
+    toast(on ? 'modeles payants ignores' : 'tous les modeles autorises');
+  });
+
   panel.querySelector('#s-autoapprove').addEventListener('click', async (e) => {
     const on = !e.currentTarget.classList.contains('on');
     e.currentTarget.classList.toggle('on', on);
