@@ -2,13 +2,13 @@ import { execFile } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { promisify } from 'node:util';
-import { ROOT, apiKeyFor, getSettings } from '../config.js';
+import { ROOT, WORKSPACE, apiKeyFor, getSettings } from '../config.js';
 
 const pexecFile = promisify(execFile);
 
 async function run(cmd, args, timeout = 15000, env) {
   try {
-    const { stdout, stderr } = await pexecFile(cmd, args, { cwd: ROOT, timeout, maxBuffer: 4 * 1024 * 1024, env: env ? { ...process.env, ...env } : process.env });
+    const { stdout, stderr } = await pexecFile(cmd, args, { cwd: WORKSPACE, timeout, maxBuffer: 4 * 1024 * 1024, env: env ? { ...process.env, ...env } : process.env });
     return { ok: true, out: (stdout || '').trim(), err: (stderr || '').trim() };
   } catch (error) {
     return { ok: false, out: (error.stdout || '').trim(), err: String(error.stderr || error.message).trim() };
@@ -68,7 +68,7 @@ async function checkLLM() {
 
 /** Etat complet des acces, utilisable par le modele comme par la CLI. */
 export async function envCheck({ ping = true } = {}) {
-  const gitDir = fs.existsSync(path.join(ROOT, '.git'));
+  const gitDir = fs.existsSync(path.join(WORKSPACE, '.git'));
   const branch = gitDir ? (await run('git', ['rev-parse', '--abbrev-ref', 'HEAD'])).out : '';
   const gitAccess = gitDir ? await checkGitAccess() : { ok: false, reason: 'pas un depot git', fix: 'git init' };
   const llm = ping ? await checkLLM() : { ok: null, skipped: true };
@@ -78,7 +78,7 @@ export async function envCheck({ ping = true } = {}) {
     user: (process.env.JARVIS_USER || process.env.USER || 'local').trim(),
     node: process.version,
     envFile,
-    repo: { isRepo: gitDir, branch, root: ROOT },
+    repo: { isRepo: gitDir, branch, root: WORKSPACE },
     gitAccess,
     llm,
     githubToken: !!process.env.GITHUB_TOKEN,

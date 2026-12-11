@@ -45,3 +45,12 @@ Equivalent CLI : `npm run setup`.
 
 Sensibles (confirmation obligatoire) : `shell_run`, `app_open`, `app_quit`,
 `file_write`, `file_move`, `file_delete`, `git_commit`, `git_sync`.
+
+## Dossier de travail
+
+\`JARVIS_WORKSPACE\` (dans \`.env\`) designe le dossier sur lequel le modele travaille.
+Vide ou absent = le dossier de JARVIS. Sinon, tout est relatif a lui : git, \`TASKS.md\`,
+\`project_digest\`, et le cwd par defaut de \`shell_run\`.
+
+    JARVIS_WORKSPACE=~/jarvis-ai          # un clone GitHub
+    JARVIS_WORKSPACE=~/Documents/mon-jeu  # n importe quel projet

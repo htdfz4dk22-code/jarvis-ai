@@ -2,11 +2,11 @@ import { execFile } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { promisify } from 'node:util';
-import { ROOT } from '../config.js';
+import { WORKSPACE } from '../config.js';
 import { authArgs } from './setup.js';
 
 const pexecFile = promisify(execFile);
-const TASKS = path.join(ROOT, 'TASKS.md');
+const TASKS = path.join(WORKSPACE, 'TASKS.md');
 
 export function whoami() {
   return (process.env.JARVIS_USER || process.env.USER || 'local').trim();
@@ -14,7 +14,7 @@ export function whoami() {
 
 async function git(args, timeout = 60000) {
   try {
-    const { stdout, stderr } = await pexecFile('git', [...authArgs(), ...args], { cwd: ROOT, timeout, maxBuffer: 8 * 1024 * 1024 });
+    const { stdout, stderr } = await pexecFile('git', [...authArgs(), ...args], { cwd: WORKSPACE, timeout, maxBuffer: 8 * 1024 * 1024 });
     return { ok: true, stdout: stdout.trim(), stderr: stderr.trim() };
   } catch (err) {
     return { ok: false, error: String(err.stderr || err.message).trim().slice(0, 2000) };
@@ -29,7 +29,7 @@ export async function gitStatus() {
   const log = await git(['log', '--oneline', '-8']);
   const ahead = await git(['rev-list', '--count', '@{u}..HEAD']).catch(() => null);
   return {
-    repo: ROOT,
+    repo: WORKSPACE,
     branch: branch.ok ? branch.stdout : 'hors depot',
     status: st.ok ? st.stdout : st.error,
     recent: log.ok ? log.stdout.split('\n') : [],

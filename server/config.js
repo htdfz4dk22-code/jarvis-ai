@@ -1,9 +1,20 @@
 import 'dotenv/config';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 
 export const ROOT = path.resolve(import.meta.dirname, '..');
 export const STATE_DIR = path.join(ROOT, '.jarvis');
+
+/**
+ * Dossier sur lequel le modele travaille (clone GitHub, projet Roblox, etc.).
+ * Par defaut : le dossier de JARVIS lui-meme. Surchargeable par JARVIS_WORKSPACE.
+ */
+export const WORKSPACE = (() => {
+  const raw = (process.env.JARVIS_WORKSPACE || '').trim();
+  if (!raw) return ROOT;
+  return path.resolve(raw.replace(/^~(?=\/|$)/, os.homedir()));
+})();
 export const PATHS = {
   root: ROOT,
   state: STATE_DIR,

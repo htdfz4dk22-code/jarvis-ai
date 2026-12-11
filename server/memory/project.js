@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import { ROOT, readJson } from '../config.js';
+import { WORKSPACE, readJson } from '../config.js';
 
 const TASK_RE = /^- \[( |x|X)\]\s*(?:\(([^)]+)\)\s*)?(.+)$/;
 const SKIP_DIRS = new Set(['node_modules', '.git', '.jarvis', 'dist', 'build', '.cache']);
@@ -11,13 +11,13 @@ let cache = { at: 0, data: null };
 
 function git(args) {
   try {
-    return execFileSync('git', args, { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+    return execFileSync('git', args, { cwd: WORKSPACE, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
   } catch {
     return '';
   }
 }
 
-function walk(dir, depth, acc, base = ROOT) {
+function walk(dir, depth, acc, base = WORKSPACE) {
   if (depth > 2 || acc.length >= TREE_MAX) return acc;
   let entries = [];
   try {
@@ -41,7 +41,7 @@ function walk(dir, depth, acc, base = ROOT) {
 }
 
 function openTasks() {
-  const file = path.join(ROOT, 'TASKS.md');
+  const file = path.join(WORKSPACE, 'TASKS.md');
   if (!fs.existsSync(file)) return [];
   return fs.readFileSync(file, 'utf8').split('\n').map((line) => {
     const m = TASK_RE.exec(line.trim());
@@ -54,21 +54,21 @@ function openTasks() {
 export function projectDigest(fresh = false) {
   if (!fresh && cache.data && Date.now() - cache.at < 30000) return cache.data;
 
-  const pkg = readJson(path.join(ROOT, 'package.json'), {});
+  const pkg = readJson(path.join(WORKSPACE, 'package.json'), {});
   const porcelain = git(['status', '--porcelain']);
   const changed = porcelain ? porcelain.split('\n').filter(Boolean) : [];
   const tasks = openTasks();
 
   const data = {
-    name: pkg.name || path.basename(ROOT),
-    root: ROOT,
+    name: pkg.name || path.basename(WORKSPACE),
+    root: WORKSPACE,
     version: pkg.version || '?',
     branch: git(['rev-parse', '--abbrev-ref', 'HEAD']) || 'hors depot',
     remote: git(['remote', 'get-url', 'origin']) || 'aucun',
     head: git(['log', '--oneline', '-1']) || 'aucun commit',
     dirty: changed.slice(0, 20),
     dirtyCount: changed.length,
-    tree: walk(ROOT, 0, []),
+    tree: walk(WORKSPACE, 0, []),
     tasks: tasks.slice(0, 12),
     taskCount: tasks.length,
     scripts: pkg.scripts || {},

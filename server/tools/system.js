@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
-import { PATHS, ensureDir, getSettings } from '../config.js';
+import { PATHS, WORKSPACE, ensureDir, getSettings } from '../config.js';
 import { rememberFact } from '../memory/store.js';
 
 const pexec = promisify(exec);
@@ -43,7 +43,7 @@ export async function shellRun({ command, cwd, timeoutMs }) {
   const timeout = Math.min(Number(timeoutMs) || getSettings().tools.shellTimeoutMs, 300000);
   try {
     const { stdout, stderr } = await pexec(cmd, {
-      cwd: cwd ? path.resolve(String(cwd).replace(/^~/, os.homedir())) : os.homedir(),
+      cwd: cwd ? path.resolve(String(cwd).replace(/^~/, os.homedir())) : WORKSPACE,
       timeout,
       maxBuffer: 8 * 1024 * 1024,
       shell: '/bin/bash',
