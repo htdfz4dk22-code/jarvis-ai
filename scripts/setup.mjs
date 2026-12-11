@@ -17,6 +17,8 @@ line(true, 'utilisateur', r.user);
 line(true, 'node', r.node);
 line(r.envFile, '.env present', r.envFile ? 'oui' : 'cp .env.example .env');
 line(r.repo.isRepo, 'depot git', r.repo.isRepo ? r.repo.branch + ' (' + r.repo.root + ')' : 'pas un depot');
+line(r.code.ok, 'code a jour', r.code.skipped ? 'non verifie' : r.code.ok ? 'HEAD ' + r.code.head : (r.code.behind ? r.code.behind + ' commit(s) de retard (local ' + r.code.head + ', origin ' + r.code.remote + ')' : 'verifier le clone'));
+if (!r.code.ok && r.code.fix) console.log('         -> ' + r.code.fix);
 line(r.gitAccess.ok, 'acces GitHub', r.gitAccess.ok ? r.gitAccess.remote : r.gitAccess.reason);
 line(r.llm.ok, 'cle du modele', r.llm.ok ? r.llm.model + ' (' + r.llm.provider + ')' : r.llm.reason);
 if (!r.llm.ok && r.llm.fix) console.log('         -> ' + r.llm.fix);

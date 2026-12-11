@@ -8,6 +8,7 @@ import { promisify } from 'node:util';
 import { WebSocketServer } from 'ws';
 
 import { ROOT, PATHS, ensureDir, getSettings, saveSettings, apiKeyFor, maskKey, PROVIDERS } from './config.js';
+import { execFileSync } from 'node:child_process';
 import { listModels, buildChain } from './llm/registry.js';
 import { getSettings as _gs } from './config.js';
 import {
@@ -20,6 +21,19 @@ import { status as coordStatus, readChangelog } from './agents/coordinator.js';
 import { TOOLS } from './tools/index.js';
 
 const pexecFile = promisify(execFile);
+
+/** Identite du code en cours d execution : permet de reperer un clone ou un process en retard. */
+const BUILD = (() => {
+  let commit = 'inconnu';
+  try {
+    commit = execFileSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: appDir(), encoding: 'utf8' }).trim();
+  } catch { /* pas un depot */ }
+  return { commit, tools: TOOLS.length, startedAt: new Date().toISOString() };
+})();
+
+function appDir() {
+  return path.resolve(import.meta.dirname, '..');
+}
 const app = express();
 const server = http.createServer(app);
 const basePort = Number(process.env.PORT) || 7788;
@@ -37,6 +51,7 @@ app.get('/api/health', (_req, res) => {
   res.json({
     ok: true,
     version: '0.1.0',
+    build: BUILD,
     platform: process.platform,
     models,
     ready: models.some((m) => m.enabled && m.hasKey),

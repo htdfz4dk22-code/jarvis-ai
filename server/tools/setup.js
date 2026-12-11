@@ -22,6 +22,32 @@ export function authArgs() {
   return ['-c', 'http.extraheader=AUTHORIZATION: basic ' + basic];
 }
 
+/** Compare le code local a origin/main : un clone en retard n a pas les derniers outils. */
+async function checkCodeFreshness() {
+  const head = await run('git', ['rev-parse', '--short', 'HEAD']);
+  if (!head.ok) return { ok: true, skipped: true };
+  const remote = await run('git', ['ls-remote', '--heads', 'origin', 'main'], 20000);
+  if (!remote.ok || !remote.out) return { ok: true, skipped: true, head: head.out };
+
+  const remoteSha = remote.out.split(/\s+/)[0];
+  const localSha = (await run('git', ['rev-parse', 'HEAD'])).out;
+  if (!localSha || !remoteSha) return { ok: true, skipped: true };
+
+  if (localSha === remoteSha) return { ok: true, head: head.out, upToDate: true };
+
+  const rel = await run('git', ['merge-base', '--is-ancestor', remoteSha, localSha]);
+  if (rel.ok) return { ok: true, head: head.out, upToDate: true, note: 'avance sur origin' };
+
+  const behind = await run('git', ['rev-list', '--count', 'HEAD..' + remoteSha]);
+  return {
+    ok: false,
+    head: head.out,
+    remote: remoteSha.slice(0, 7),
+    behind: behind.ok ? Number(behind.out) : null,
+    fix: 'clone en retard : git pull --rebase Puis relance npm start (le serveur ne recharge pas ses modules tout seul)',
+  };
+}
+
 async function checkGitAccess() {
   const remote = await run('git', ['remote', 'get-url', 'origin']);
   if (!remote.ok || !remote.out) {
@@ -72,6 +98,7 @@ export async function envCheck({ ping = true } = {}) {
   const branch = gitDir ? (await run('git', ['rev-parse', '--abbrev-ref', 'HEAD'])).out : '';
   const gitAccess = gitDir ? await checkGitAccess() : { ok: false, reason: 'pas un depot git', fix: 'git init' };
   const llm = ping ? await checkLLM() : { ok: null, skipped: true };
+  const code = await checkCodeFreshness();
   const envFile = fs.existsSync(path.join(ROOT, '.env'));
 
   return {
@@ -80,9 +107,10 @@ export async function envCheck({ ping = true } = {}) {
     envFile,
     repo: { isRepo: gitDir, branch, root: WORKSPACE },
     gitAccess,
+    code,
     llm,
     githubToken: !!process.env.GITHUB_TOKEN,
     ready: !!llm.ok && !!gitAccess.ok,
-    fixes: [(llm.ok ? null : llm.fix), (gitAccess.ok ? null : gitAccess.fix)].filter(Boolean),
+    fixes: [(llm.ok ? null : llm.fix), (gitAccess.ok ? null : gitAccess.fix), (code.ok ? null : code.fix)].filter(Boolean),
   };
 }
