@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { ROOT } from '../config.js';
+import { authArgs } from './setup.js';
 
 const pexecFile = promisify(execFile);
 const TASKS = path.join(ROOT, 'TASKS.md');
@@ -13,7 +14,7 @@ export function whoami() {
 
 async function git(args, timeout = 60000) {
   try {
-    const { stdout, stderr } = await pexecFile('git', args, { cwd: ROOT, timeout, maxBuffer: 8 * 1024 * 1024 });
+    const { stdout, stderr } = await pexecFile('git', [...authArgs(), ...args], { cwd: ROOT, timeout, maxBuffer: 8 * 1024 * 1024 });
     return { ok: true, stdout: stdout.trim(), stderr: stderr.trim() };
   } catch (err) {
     return { ok: false, error: String(err.stderr || err.message).trim().slice(0, 2000) };

@@ -25,7 +25,7 @@ Serveur -> client : `ready`, `history`, `user`, `status`, `model`, `fallback`,
 `delta`, `tool_call`, `tool_result`, `approval_request`, `approval_timeout`,
 `usage`, `done`, `pair`, `cancelled`, `error`.
 
-## Outils (34)
+## Outils (35)
 
 Systeme : `shell_run`, `app_open`, `app_quit`, `app_list`, `app_running`,
 `file_read`, `file_list`, `file_write`, `file_move`, `file_delete`,
@@ -39,6 +39,9 @@ Collaboration : `task_list`, `task_add`, `task_done`, `git_status`, `git_diff`,
 
 Contexte : `project_digest` (branche, diff, arborescence, taches). Le meme contenu est
 injecte automatiquement dans le prompt systeme a chaque tour, cache 30 s.
+
+Diagnostic : `env_check` (ping reel de la cle API, authentification GitHub, remote, branche).
+Equivalent CLI : `npm run setup`.
 
 Sensibles (confirmation obligatoire) : `shell_run`, `app_open`, `app_quit`,
 `file_write`, `file_move`, `file_delete`, `git_commit`, `git_sync`.

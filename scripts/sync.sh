@@ -15,10 +15,8 @@ npm install --silent
 echo "== taches ouvertes =="
 grep -E '^- \[ \]' TASKS.md || echo "(aucune)"
 
-echo "== etat local =="
-if [ ! -f .env ]; then
-  echo "!! .env absent : cp .env.example .env puis mets DEEPSEEK_API_KEY et JARVIS_USER"
-fi
+echo "== acces =="
+node scripts/setup.mjs || echo "(corrige les lignes FAIL ci-dessus)" 
 
 echo "== demarrage =="
 exec npm start

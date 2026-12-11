@@ -11,6 +11,10 @@ Deux personnes, un depot. Objectif : zero conflit de merge, et une relecture sys
 Jamais de commit direct sur `main` : Pull Request, meme pour une ligne.
 Sur un depot prive a deux, la PR sert surtout de point de relecture et d historique.
 
+## Premiere fois
+
+    npm run setup      # cle du modele + acces GitHub : dit exactement ce qui manque
+
 ## Cycle
 
     npm run sync                                  # pull --rebase, install, taches ouvertes
