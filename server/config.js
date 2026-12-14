@@ -88,6 +88,8 @@ export const PROVIDERS = {
   ollama:     { label: 'Ollama (local)', baseUrl: 'http://127.0.0.1:11434/v1',        apiKeyEnv: 'OLLAMA_API_KEY', needsKey: false },
   gemini:     { label: 'Google Gemini',  baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai', apiKeyEnv: 'GEMINI_API_KEY' },
   anthropic:  { label: 'Anthropic Claude', baseUrl: 'https://api.anthropic.com/v1', apiKeyEnv: 'ANTHROPIC_API_KEY' },
+  cerebras:   { label: 'Cerebras',        baseUrl: 'https://api.cerebras.ai/v1',     apiKeyEnv: 'CEREBRAS_API_KEY' },
+  nvidia:     { label: 'NVIDIA NIM',      baseUrl: 'https://integrate.api.nvidia.com/v1', apiKeyEnv: 'NVIDIA_API_KEY' },
 };
 
 export const DEFAULT_PERSONALITY = [
@@ -106,7 +108,7 @@ const DEFAULTS = {
     { name: 'nemotron-ultra',    provider: 'openrouter', model: 'nvidia/nemotron-3-ultra-550b-a55b:free', role: 'primary', enabled: true, order: 1, free: true },
     { name: 'muse-ember',        provider: 'openrouter', model: 'meta/muse-ember-1.1:free', role: 'fallback', enabled: true, order: 2, free: true },
     { name: 'gemini-flash-lite', provider: 'gemini',   model: 'gemini-3.5-flash-lite', role: 'fallback', enabled: false, order: 3, free: true },
-    { name: 'groq-llama-70b',    provider: 'groq',     model: 'llama-3.3-70b-versatile', role: 'fallback', enabled: false, order: 4, free: true },
+    { name: 'groq-gpt-oss',      provider: 'groq',     model: 'openai/gpt-oss-120b', role: 'fallback', enabled: false, order: 4, free: true },
     { name: 'ollama-local',      provider: 'ollama',   model: 'llama3.2',          role: 'fallback', enabled: true, order: 9, free: true, maxTokens: 350, timeoutMs: 45000 },
     { name: 'deepseek-chat',     provider: 'deepseek', model: 'deepseek-chat',     role: 'fallback', enabled: false, order: 5 },
     { name: 'deepseek-reasoner', provider: 'deepseek', model: 'deepseek-reasoner', role: 'auditor',  enabled: false, order: 6 },
