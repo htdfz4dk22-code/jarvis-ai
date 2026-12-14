@@ -56,7 +56,13 @@ export async function runWithFallback({ role, preferred, messages, tools, temper
   const chain = buildChain(role);
   if (preferred) {
     const idx = chain.findIndex((m) => m.name === preferred || m.model === preferred);
-    if (idx > 0) chain.unshift(chain.splice(idx, 1)[0]);
+    if (idx > 0) {
+      chain.unshift(chain.splice(idx, 1)[0]);
+    } else if (idx === -1) {
+      // modele designe par le routage mais desactive dans les reglages : on l ajoute en tete
+      const routed = getSettings().models.find((m) => (m.name === preferred || m.model === preferred) && apiKeyFor(m.provider));
+      if (routed) chain.unshift(routed);
+    }
   }
   if (!chain.length) {
     throw new LLMError('Aucun modele disponible : active un modele et renseigne sa cle API dans .env');

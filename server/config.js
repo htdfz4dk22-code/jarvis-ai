@@ -140,10 +140,25 @@ function deepMerge(base, patch) {
 
 let cached = null;
 
+/** Ajoute les modeles apparus dans une nouvelle version, sans ecraser les choix existants. */
+function mergeNewModels(settings) {
+  const models = Array.isArray(settings.models) ? settings.models.slice() : [];
+  const names = new Set(models.map((m) => m.name));
+  const pairs = new Set(models.map((m) => m.provider + '|' + m.model));
+  let changed = false;
+  for (const def of DEFAULTS.models) {
+    if (names.has(def.name) || pairs.has(def.provider + '|' + def.model)) continue;
+    models.push({ ...def });
+    changed = true;
+  }
+  if (changed) settings.models = models;
+  return settings;
+}
+
 export function getSettings() {
   if (cached) return cached;
   ensureDir(STATE_DIR);
-  cached = deepMerge(DEFAULTS, readJson(PATHS.settings, {}));
+  cached = mergeNewModels(deepMerge(DEFAULTS, readJson(PATHS.settings, {})));
   return cached;
 }
 
