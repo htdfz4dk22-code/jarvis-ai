@@ -172,4 +172,4 @@ Interrupteur **« JARVIS peut modifier ses propres fichiers »** : autorise `fil
 `file_move`, `file_delete` et `self_restart` sans confirmation. JARVIS peut alors corriger
 son propre code, puis redemarrer le serveur pour l appliquer.
 
-## Securite
+## Sécurité

@@ -5,6 +5,7 @@ import { listFacts } from '../memory/store.js';
 import * as collab from './collab.js';
 import { projectDigest } from '../memory/project.js';
 import { envCheck } from './setup.js';
+import * as code from './code.js';
 import { syncOnce, syncState } from '../sync.js';
 import { listOllamaModels } from '../llm/ollama.js';
 import { listFreeModels } from '../llm/openrouter.js';
@@ -241,6 +242,59 @@ export const TOOLS = [
       setTimeout(() => process.exit(0), 300);
       return { restarted: true, note: 'Le serveur redemarre dans une seconde. Recharge la page.' };
     },
+  },
+  {
+    name: 'code_search',
+    description: 'Cherche une chaine ou une expression reguliere dans tout le depot et renvoie fichier, ligne et extrait.',
+    sensitive: false,
+    parameters: {
+      type: 'object',
+      properties: { pattern: str('Texte ou regex'), path: str('Sous-dossier (defaut : racine)'), glob: str('Filtre de fichiers, ex *.js'), maxResults: num('Limite') },
+      required: ['pattern'],
+    },
+    handler: code.codeSearch,
+  },
+  {
+    name: 'code_outline',
+    description: 'Carte d un fichier : fonctions, classes, routes et leurs numeros de ligne.',
+    sensitive: false,
+    parameters: { type: 'object', properties: { path: str('Fichier') }, required: ['path'] },
+    handler: code.codeOutline,
+  },
+  {
+    name: 'file_patch',
+    description: 'Modifie un fichier par remplacements exacts : edits=[{oldText,newText}]. Rien n est ecrit si un bloc est introuvable ou ambigu. A preferer a file_write.',
+    sensitive: true,
+    parameters: {
+      type: 'object',
+      properties: {
+        file: str('Chemin du fichier'),
+        edits: { type: 'array', description: 'Remplacements exacts', items: { type: 'object', properties: { oldText: { type: 'string' }, newText: { type: 'string' } }, required: ['oldText', 'newText'] } },
+      },
+      required: ['file', 'edits'],
+    },
+    handler: code.filePatch,
+  },
+  {
+    name: 'code_test',
+    description: 'Lance la verification du depot (npm run smoke par defaut) et renvoie la sortie. A appeler apres chaque modification.',
+    sensitive: false,
+    parameters: { type: 'object', properties: { command: str('Commande personnalisee'), timeoutMs: num('Delai') } },
+    handler: code.codeTest,
+  },
+  {
+    name: 'code_checkpoint',
+    description: 'Cree une branche jarvis/... et commite l etat courant : point de retour avant de modifier le code.',
+    sensitive: false,
+    parameters: { type: 'object', properties: { message: str('Message de commit') } },
+    handler: code.codeCheckpoint,
+  },
+  {
+    name: 'code_rollback',
+    description: 'Annule toutes les modifications non commitees et revient au dernier commit.',
+    sensitive: true,
+    parameters: { type: 'object', properties: {} },
+    handler: code.codeRollback,
   },
   {
     name: 'project_digest',

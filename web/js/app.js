@@ -568,7 +568,7 @@ async function renderProvidersPanel() {
 
 /* ---------------- permissions ---------------- */
 const PERM_LABELS = { allow: 'Autoriser', ask: 'Demander', deny: 'Interdire' };
-const SELF_TOOLS = ['file_write', 'file_move', 'file_delete', 'self_restart'];
+const SELF_TOOLS = ['file_write', 'file_patch', 'file_move', 'file_delete', 'code_rollback', 'self_restart'];
 
 async function renderPermissionsPanel() {
   const panel = document.querySelector('[data-panel="permissions"]');

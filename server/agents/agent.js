@@ -8,6 +8,8 @@ import { extractPseudoToolCalls } from '../llm/tooljson.js';
 const TOOL_NAMES = new Set(TOOLS.map((t) => t.name));
 const TOOL_BY_NAME = new Map(TOOLS.map((t) => [t.name, t]));
 
+const CODE_WORKFLOW = 'Pour toute modification de code : code_search ou code_outline pour trouver le bon endroit, puis file_patch (pas file_write) pour modifier, puis code_test. Si code_test est rouge, corrige ou appelle code_rollback. Avant une modification risquee, code_checkpoint cree un point de retour.';
+
 const AGENT_PROMPTS = {
   agentA: 'Tu es agentA, developpeur principal du projet JARVIS. Tu implementes, tu corriges, tu livres du code fonctionnel. Verrouille un fichier (coord_lock) avant de le modifier et journalise tes changements (coord_log).',
   agentB: 'Tu es agentB, architecte et auditeur. Tu cherches les bugs, les failles et les regressions. Tu proposes des corrections precises, tu ne reecris pas tout. Tu communiques tes conclusions a agentA via coord_send.',
@@ -66,7 +68,7 @@ export async function runAgent({
   }
   const history = loadHistory(sessionId);
   const messages = [
-    { role: 'system', content: buildSystemPrompt({ query: userText }) + '\n\n' + (AGENT_PROMPTS[agent] || '') + (systemExtra ? '\n\n' + systemExtra : '') },
+    { role: 'system', content: buildSystemPrompt({ query: userText }) + '\n\n' + (AGENT_PROMPTS[agent] || '') + '\n\n' + CODE_WORKFLOW + (systemExtra ? '\n\n' + systemExtra : '') },
     ...history,
     { role: 'user', content: userText },
   ];
