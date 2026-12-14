@@ -32,7 +32,7 @@ export const CATALOG = [
     label: 'DeepSeek',
     hint: 'platform.deepseek.com → API keys',
     keyLabel: 'sk-...',
-    models: ['deepseek-chat', 'deepseek-reasoner'],
+    models: ['deepseek-flash', 'deepseek-v4-pro'],
     tier: 'payant',
   },
   {
