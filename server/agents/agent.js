@@ -1,7 +1,8 @@
 import { buildSystemPrompt, loadHistory, appendMessage } from '../memory/store.js';
 import { selectTools, toolSchemas, executeTool, TOOLS } from '../tools/index.js';
 import { runWithFallback } from '../llm/registry.js';
-import { currentProfile } from '../config.js';
+import { currentProfile, getSettings } from '../config.js';
+import { routeTask } from '../llm/router.js';
 import { extractPseudoToolCalls } from '../llm/tooljson.js';
 
 const TOOL_NAMES = new Set(TOOLS.map((t) => t.name));
@@ -49,6 +50,20 @@ export async function runAgent({
   systemExtra = '',
 }) {
   const profile = currentProfile();
+  const settings = getSettings();
+  const route = routeTask(userText);
+  const routingOn = settings.routing?.enabled !== false;
+
+  // Le modele de la categorie passe devant ; le reste de la chaine sert de secours.
+  const routeProvider = routingOn ? settings.routing?.[route.category] : null;
+  const routeModel = routeProvider
+    ? (settings.models.find((m) => m.provider === routeProvider && m.enabled)
+       || settings.models.find((m) => m.provider === routeProvider) || {}).model
+    : null;
+
+  if (routingOn && routeModel) {
+    emit({ type: 'route', category: route.category, provider: routeProvider, model: routeModel, reason: route.reason });
+  }
   const history = loadHistory(sessionId);
   const messages = [
     { role: 'system', content: buildSystemPrompt({ query: userText }) + '\n\n' + (AGENT_PROMPTS[agent] || '') + (systemExtra ? '\n\n' + systemExtra : '') },
@@ -76,7 +91,7 @@ export async function runAgent({
     try {
       result = await runWithFallback({
         role: agent === 'agentB' ? 'auditor' : 'primary',
-        preferred: preferredModel,
+        preferred: preferredModel || routeModel || undefined,
         messages,
         tools: activeTools,
         temperature: profile.temperature,

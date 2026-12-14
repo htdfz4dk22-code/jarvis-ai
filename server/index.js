@@ -116,6 +116,9 @@ function providerState() {
   });
 }
 
+app.get('/api/routing', (_req, res) => res.json(getSettings().routing || {}));
+app.post('/api/routing', (req, res) => res.json(saveSettings({ routing: req.body || {} }).routing));
+
 app.get('/api/permissions', (_req, res) => {
   const table = getSettings().permissions || {};
   res.json({

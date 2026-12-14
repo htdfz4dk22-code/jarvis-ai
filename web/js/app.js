@@ -254,6 +254,10 @@ function handleEvent(evt) {
       appendDelta(evt.text);
       break;
 
+    case 'route':
+      notice('→ ' + evt.category + ' : ' + evt.model + ' (' + evt.reason + ')');
+      break;
+
     case 'notice':
       notice(evt.text);
       break;
@@ -488,12 +492,38 @@ async function renderProvidersPanel() {
     return;
   }
   providersCache = data.providers || [];
+  let routing = {};
+  try { routing = await fetch('/api/routing').then((r) => r.json()); } catch { /* ignore */ }
+  const routeSelect = (key, label) => {
+    const opts = providersCache.map((p) =>
+      '<option value="' + esc(p.id) + '"' + (routing[key] === p.id ? ' selected' : '') + '>' + esc(p.label) + (p.hasKey ? '' : ' (pas de clé)') + '</option>').join('');
+    return '<div class="row"><span class="k">' + label + '</span><select class="perm-select" data-route="' + key + '" style="max-width:190px">' + opts + '</select></div>';
+  };
   panel.innerHTML =
+    '<div class="field"><label>ROUTAGE AUTOMATIQUE</label>' +
+      routeSelect('general', 'Question simple') +
+      routeSelect('hard', 'Réflexion') +
+      routeSelect('code', 'Code et technique') +
+      '<div class="v" style="margin-top:6px">Chaque catégorie part chez le fournisseur choisi ; si sa clé manque, JARVIS enchaîne sur les modèles actifs.</div>' +
+    '</div>' +
     '<div class="field"><div class="v">Choisis l\'IA qui répond. Une seule est active à la fois ; JARVIS bascule sur les suivantes si elle ne répond pas.</div></div>' +
     '<div class="field"><button class="ghost" id="prov-guide">Revoir le guide</button></div>' +
     providersCache.map(providerCard).join('');
 
   panel.querySelector('#prov-guide').addEventListener('click', () => openTutorial(0));
+
+  panel.querySelectorAll('[data-route]').forEach((sel) => {
+    sel.addEventListener('change', async () => {
+      const key = sel.getAttribute('data-route');
+      const current = await fetch('/api/routing').then((r) => r.json());
+      await fetch('/api/routing', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ ...current, [key]: sel.value }),
+      });
+      toast('Routage : ' + key + ' → ' + sel.value);
+    });
+  });
 
   panel.querySelectorAll('[data-save]').forEach((btn) => {
     btn.addEventListener('click', async () => {
