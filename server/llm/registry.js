@@ -52,7 +52,7 @@ export function buildChain(role) {
  * onEvent recoit : {type:'model', model} | {type:'fallback', from, to, reason}
  * Retourne { text, reasoning, toolCalls, model, usage }.
  */
-export async function runWithFallback({ role, preferred, messages, tools, temperature, signal, onEvent, onText, onReasoning, timeoutMs }) {
+export async function runWithFallback({ role, preferred, messages, tools, temperature, maxTokens, signal, onEvent, onText, onReasoning, timeoutMs }) {
   const chain = buildChain(role);
   if (preferred) {
     const idx = chain.findIndex((m) => m.name === preferred || m.model === preferred);
@@ -83,8 +83,9 @@ export async function runWithFallback({ role, preferred, messages, tools, temper
         messages,
         tools,
         temperature,
+        maxTokens: candidate.maxTokens || maxTokens,
         signal,
-        timeoutMs,
+        timeoutMs: candidate.timeoutMs || timeoutMs,
       })) {
         if (evt.type === 'text') {
           produced = true;

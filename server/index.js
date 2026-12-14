@@ -4,7 +4,8 @@ import path from 'node:path';
 import fs from 'node:fs';
 import { WebSocketServer } from 'ws';
 
-import { ROOT, PATHS, ensureDir, getSettings, saveSettings, apiKeyFor, maskKey, PROVIDERS } from './config.js';
+import { ROOT, PATHS, ensureDir, getSettings, saveSettings, apiKeyFor, maskKey, PROVIDERS, setSecret } from './config.js';
+import { CATALOG } from './providers.js';
 import { execFileSync } from 'node:child_process';
 import { listModels, buildChain } from './llm/registry.js';
 import { getSettings as _gs } from './config.js';
@@ -91,6 +92,95 @@ app.post('/api/memory', (req, res) => {
   const { text, tags } = req.body || {};
   if (!text) return res.status(400).json({ error: 'text requis' });
   res.json({ fact: rememberFact(text, tags) });
+});
+
+function providerState() {
+  const settings = getSettings();
+  return CATALOG.map((entry) => {
+    const models = settings.models.filter((m) => m.provider === entry.id);
+    const active = models.find((m) => m.enabled);
+    const key = apiKeyFor(entry.id);
+    return {
+      id: entry.id,
+      label: entry.label,
+      hint: entry.hint,
+      keyLabel: entry.keyLabel,
+      tier: entry.tier,
+      models: entry.models,
+      hasKey: !!key,
+      key: maskKey(key),
+      keyFromEnv: !!(process.env[PROVIDERS[entry.id]?.apiKeyEnv] || '').trim(),
+      enabled: !!active,
+      currentModel: active ? active.model : (models[0]?.model || entry.models[0]),
+    };
+  });
+}
+
+app.get('/api/providers', async (_req, res) => {
+  const list = providerState();
+  const ollama = await listOllamaModels();
+  list.push({
+    id: 'ollama',
+    label: 'Ollama (local, gratuit, illimite)',
+    hint: 'ollama.com puis : ollama pull llama3.2',
+    keyLabel: '',
+    tier: 'gratuit',
+    models: ollama.models.map((m) => m.name),
+    hasKey: true,
+    key: '',
+    keyFromEnv: true,
+    enabled: true,
+    currentModel: (getSettings().models.find((m) => m.provider === 'ollama') || {}).model || '',
+    up: ollama.up,
+    error: ollama.error,
+  });
+  res.json({ providers: list });
+});
+
+app.post('/api/providers/:id/key', (req, res) => {
+  const id = String(req.params.id);
+  if (id === 'ollama') return res.status(400).json({ error: 'Ollama ne demande aucune cle' });
+  if (!PROVIDERS[id]) return res.status(404).json({ error: 'fournisseur inconnu' });
+  setSecret(id, (req.body || {}).key || '');
+  res.json({ ok: true, providers: providerState() });
+});
+
+app.post('/api/providers/use', (req, res) => {
+  const { provider, model } = req.body || {};
+  if (!provider || !model) return res.status(400).json({ error: 'provider et model requis' });
+  if (!PROVIDERS[provider]) return res.status(404).json({ error: 'fournisseur inconnu' });
+
+  const settings = getSettings();
+  const models = settings.models.map((m) => ({ ...m }));
+
+  // un seul modele actif par fournisseur, celui qu on vient de choisir
+  for (const m of models) {
+    if (m.provider === provider) m.enabled = false;
+  }
+  let target = models.find((m) => m.provider === provider && m.model === model);
+  if (!target) {
+    target = {
+      name: provider + '-' + String(model).replace(/[^a-z0-9]+/gi, '-').toLowerCase().slice(0, 28),
+      provider,
+      model,
+      role: 'primary',
+      enabled: true,
+      order: 0,
+      free: provider === 'ollama' || /:free$/.test(model),
+    };
+    models.push(target);
+  }
+  target.enabled = true;
+  target.role = 'primary';
+  target.order = 0;
+
+  // le modele choisi passe devant : les autres perdent la priorite
+  for (const m of models) {
+    if (m !== target && m.role === 'primary') m.role = 'fallback';
+  }
+
+  saveSettings({ models });
+  res.json({ ok: true, model: target.name, providers: providerState() });
 });
 
 app.get('/api/free-models', async (_req, res) => {

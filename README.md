@@ -80,6 +80,17 @@ Si un quota tombe, la couche suivante prend le relais sans intervention. La couc
 s arrete jamais. `CFG` -> **MODELE GRATUIT CLOUD** liste en direct les modeles a prix 0
 (prix entree ET sortie), avec appels d outils et leur fenetre de contexte.
 
+## Choisir son IA (onglet « IA »)
+
+Le bouton **IA** en haut ouvre la liste des fournisseurs : ChatGPT, Claude, Gemini, DeepSeek,
+Kimi, Groq, OpenRouter, Ollama. Pour chacun : coller sa clé, choisir le modèle, cliquer
+« Utiliser ce modèle ». Une seule IA répond ; les autres restent en secours.
+
+- Les clés saisies dans l'interface vont dans `.jarvis/secrets.json` (chmod 600, hors Git).
+  Une clé présente dans `.env` reste prioritaire.
+- Un guide en trois écrans s'ouvre au premier lancement, et se revoit via « Revoir le guide ».
+- Ollama n'a besoin d'aucune clé : c'est le choix par défaut sans inscription.
+
 ## Gratuit uniquement
 
 Par defaut JARVIS refuse les modeles payants (`freeOnly: true`). Seuls tournent :

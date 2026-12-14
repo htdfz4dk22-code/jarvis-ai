@@ -12,6 +12,9 @@ Tout changement ici casse l autre poste : ajoute en fin de section, ne renomme p
 | DELETE | `/api/history?session=` | vide une session |
 | GET | `/api/memory` | faits long terme |
 | POST | `/api/memory` | `{ text, tags }` |
+| GET | `/api/providers` | fournisseurs, cles (masquees), modele courant |
+| POST | `/api/providers/:id/key` | `{ key }` -> ecrit dans `.jarvis/secrets.json` |
+| POST | `/api/providers/use` | `{ provider, model }` -> definit l IA active |
 | GET | `/api/free-models` | modeles cloud a prix 0, tool calling, tries par contexte |
 | GET | `/api/ollama` | modeles Ollama installes + etat du service |
 | GET | `/api/sync` | etat de la synchronisation git |

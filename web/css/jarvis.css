@@ -247,3 +247,23 @@ button { font-family: var(--mono); letter-spacing: 0.1em; font-size: 11px; curso
 
 /* l'attribut hidden doit gagner face aux display:flex */
 .modal[hidden], .drawer[hidden], .toast[hidden] { display: none !important; }
+
+/* ---------- fournisseurs / choix de l'IA ---------- */
+.prov {
+  border: 1px solid var(--line); border-radius: 12px; padding: 14px;
+  margin-bottom: 12px; background: rgba(10, 22, 33, 0.5);
+}
+.prov-on { border-color: var(--line-strong); background: rgba(53, 230, 255, 0.06); }
+.prov-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; }
+.prov-name { font-weight: 600; font-size: 13px; margin-right: auto; color: #eafcff; }
+.prov-row { display: flex; gap: 8px; margin-top: 8px; align-items: center; }
+.prov-row select, .prov-row input {
+  flex: 1; min-width: 0; background: rgba(7, 16, 25, 0.9); border: 1px solid var(--line);
+  border-radius: 8px; padding: 8px 10px; color: var(--text); font-size: 12px; outline: none; font-family: inherit;
+}
+.prov-row button { padding: 8px 12px; border-radius: 8px; white-space: nowrap; }
+.tag-free { color: var(--ok); border-color: rgba(61, 255, 176, 0.4); }
+.tag-ok { color: var(--cyan); border-color: var(--line-strong); }
+
+.tut-list { margin: 4px 0 0; padding-left: 18px; line-height: 1.65; font-size: 13px; color: var(--text); }
+.tut-list li { margin-bottom: 8px; }

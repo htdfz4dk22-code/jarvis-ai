@@ -338,14 +338,78 @@ export const TOOLS = [
   },
 ];
 
-const BY_NAME = new Map(TOOLS.map((t) => [t.name, t]));
 
-export function toolSchemas() {
-  return TOOLS.map((t) => ({
+const STOPWORDS = new Set('le la les un une des du de et ou a au aux en dans pour par sur avec sans ce cet cette ces il elle ils elles je tu nous vous on est sont avoir mon ma mes ton ta tes son sa ses que qui quoi dont ne pas plus moins tres aussi mais donc car si comme quand alors leur leurs notre votre se sauf sous vers chez entre depuis pendant avant apres tout tous toute toutes autre autres meme encore deja ici the a an and or of to in on for with without this that is are was be i you he she it we they my your not no do does did so but if then than as at by from'.split(/\s+/));
+
+function tokens(text) {
+  return String(text || '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .split(/[^a-z0-9_]+/)
+    .filter((t) => t.length > 2 && !STOPWORDS.has(t));
+}
+
+const CORE_TOOLS = ['notify', 'memory_save', 'project_digest', 'task_list', 'git_status'];
+
+const TOOL_INDEX = TOOLS.map((t) => ({
+  tool: t,
+  words: new Set(tokens(t.name + ' ' + t.description + ' ' + Object.keys(t.parameters?.properties || {}).join(' '))),
+  name: t.name,
+}));
+
+export function toolSchemas(list) {
+  return (list || TOOLS).map((t) => ({
     type: 'function',
     function: { name: t.name, description: t.description, parameters: t.parameters },
   }));
 }
+
+/** Outils toujours envoyes : peu couteux, utiles dans presque tous les cas. */
+const FILLERS = ['file_read', 'shell_run', 'web_search', 'sync_now'];
+
+/**
+ * Envoie au modele uniquement les outils plausibles : moins de jetons,
+ * donc premiere reponse plus rapide, sans perdre les outils essentiels.
+ * Retourne aussi le detail du score pour le diagnostic.
+ */
+export function selectToolsDetailed(query, budget = 20) {
+  const q = new Set(tokens(query));
+  const scored = TOOL_INDEX
+    .map((entry) => {
+      let score = 0;
+      for (const w of entry.words) if (q.has(w)) score += 1;
+      if (q.has(entry.name)) score += 5;
+      return { name: entry.name, score };
+    })
+    .filter((x) => x.score > 0)
+    .sort((a, b) => b.score - a.score || a.name.localeCompare(b.name));
+
+  const picked = new Set(CORE_TOOLS);
+  const reasons = new Map([...CORE_TOOLS].map((n) => [n, 'essentiel']));
+
+  for (const hit of scored) {
+    if (picked.size >= budget) break;
+    if (picked.has(hit.name)) continue;
+    picked.add(hit.name);
+    reasons.set(hit.name, 'score ' + hit.score);
+  }
+  for (const name of FILLERS) {
+    if (picked.size >= budget) break;
+    if (picked.has(name)) continue;
+    picked.add(name);
+    reasons.set(name, 'secours');
+  }
+
+  const list = TOOLS.filter((t) => picked.has(t.name));
+  return { tools: list, reasons, scored: scored.slice(0, 8) };
+}
+
+export function selectTools(query, budget = 20) {
+  return selectToolsDetailed(query, budget).tools;
+}
+
+const BY_NAME = new Map(TOOLS.map((t) => [t.name, t]));
 
 /**
  * Execute un outil. ctx = { agent, approve(tool, args) -> Promise<boolean> }

@@ -22,6 +22,7 @@
     </div>
     <div class="topbar-actions">
       <button id="btn-agents" class="icon-btn" title="Agents et coordination">Agents</button>
+      <button id="btn-ia" class="icon-btn" title="Choisir l'IA">IA</button>
       <button id="btn-settings" class="icon-btn" title="Réglages">Réglages</button>
     </div>
   </header>
@@ -47,11 +48,13 @@
 
   <aside id="drawer" class="drawer" hidden>
     <div class="drawer-tabs">
-      <button class="tab active" data-tab="settings">Réglages</button>
+      <button class="tab active" data-tab="ia">IA</button>
+      <button class="tab" data-tab="settings">Réglages</button>
       <button class="tab" data-tab="agents">Agents</button>
       <button class="tab" data-tab="tools">Outils</button>
     </div>
-    <div class="drawer-body" data-panel="settings"></div>
+    <div class="drawer-body" data-panel="ia"></div>
+    <div class="drawer-body" data-panel="settings" hidden></div>
     <div class="drawer-body" data-panel="agents" hidden></div>
     <div class="drawer-body" data-panel="tools" hidden></div>
   </aside>
@@ -70,6 +73,20 @@
     <div class="modal-actions">
       <button id="approval-deny" class="ghost">Refuser</button>
       <button id="approval-ok" class="primary">Autoriser</button>
+    </div>
+  </div>
+</div>
+
+<div id="tutorial" class="modal" hidden>
+  <div class="modal-card">
+    <div class="modal-head">
+      <h2>Trois étapes</h2>
+    </div>
+    <p class="modal-sub" id="tut-step"></p>
+    <ol id="tut-list" class="tut-list"></ol>
+    <div class="modal-actions">
+      <button id="tut-back" class="ghost">Retour</button>
+      <button id="tut-next" class="primary">Suivant</button>
     </div>
   </div>
 </div>

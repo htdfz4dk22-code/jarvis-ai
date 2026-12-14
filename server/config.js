@@ -19,6 +19,7 @@ export const PATHS = {
   root: ROOT,
   state: STATE_DIR,
   settings: path.join(STATE_DIR, 'settings.json'),
+  secrets: path.join(STATE_DIR, 'secrets.json'),
   sessions: path.join(STATE_DIR, 'memory', 'sessions'),
   longterm: path.join(STATE_DIR, 'memory', 'longterm.json'),
   profile: path.join(STATE_DIR, 'memory', 'profile.json'),
@@ -27,6 +28,21 @@ export const PATHS = {
   locks: path.join(STATE_DIR, 'locks'),
   reviews: path.join(STATE_DIR, 'reviews'),
 };
+
+/**
+ * Profils de performance. `tools` = nombre max d outils envoyes au modele,
+ * `maxTokens` = plafond de la reponse, `timeoutMs` = delai avant bascule.
+ */
+export const PROFILES = {
+  fast:     { tools: 12, maxTokens: 500,  timeoutMs: 30000,  temperature: 0.5, label: 'Rapide' },
+  balanced: { tools: 20, maxTokens: 900,  timeoutMs: 60000,  temperature: 0.7, label: 'Équilibré' },
+  power:    { tools: 99, maxTokens: 3200, timeoutMs: 180000, temperature: 0.7, label: 'Puissant' },
+};
+
+export function currentProfile() {
+  const name = getSettings().perf?.profile || 'balanced';
+  return { name, ...(PROFILES[name] || PROFILES.balanced) };
+}
 
 export function ensureDir(dir) {
   fs.mkdirSync(dir, { recursive: true });
@@ -71,6 +87,7 @@ export const PROVIDERS = {
   moonshot:   { label: 'Moonshot',      baseUrl: 'https://api.moonshot.ai/v1',       apiKeyEnv: 'MOONSHOT_API_KEY' },
   ollama:     { label: 'Ollama (local)', baseUrl: 'http://127.0.0.1:11434/v1',        apiKeyEnv: 'OLLAMA_API_KEY', needsKey: false },
   gemini:     { label: 'Google Gemini',  baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai', apiKeyEnv: 'GEMINI_API_KEY' },
+  anthropic:  { label: 'Anthropic Claude', baseUrl: 'https://api.anthropic.com/v1', apiKeyEnv: 'ANTHROPIC_API_KEY' },
 };
 
 export const DEFAULT_PERSONALITY = [
@@ -90,12 +107,13 @@ const DEFAULTS = {
     { name: 'muse-ember',        provider: 'openrouter', model: 'meta/muse-ember-1.1:free', role: 'fallback', enabled: true, order: 2, free: true },
     { name: 'gemini-flash',      provider: 'gemini',   model: 'gemini-2.0-flash',  role: 'fallback', enabled: false, order: 3, free: true },
     { name: 'groq-llama-70b',    provider: 'groq',     model: 'llama-3.3-70b-versatile', role: 'fallback', enabled: false, order: 4, free: true },
-    { name: 'ollama-local',      provider: 'ollama',   model: 'llama3.2',          role: 'fallback', enabled: true, order: 9, free: true },
+    { name: 'ollama-local',      provider: 'ollama',   model: 'llama3.2',          role: 'fallback', enabled: true, order: 9, free: true, maxTokens: 350, timeoutMs: 45000 },
     { name: 'deepseek-chat',     provider: 'deepseek', model: 'deepseek-chat',     role: 'fallback', enabled: false, order: 5 },
     { name: 'deepseek-reasoner', provider: 'deepseek', model: 'deepseek-reasoner', role: 'auditor',  enabled: false, order: 6 },
     { name: 'gpt-4o-mini',       provider: 'openai',   model: 'gpt-4o-mini',       role: 'fallback', enabled: false, order: 7 },
   ],
   freeOnly: true,
+  perf: { profile: 'balanced' },
   agents: { dev: 'deepseek-chat', auditor: 'deepseek-reasoner' },
   tools: { autoApproveSafe: true, autoApproveSensitive: false, shellTimeoutMs: 60000 },
   memory: { maxContextMessages: 24, longTermPerTurn: 6 },
@@ -131,11 +149,28 @@ export function saveSettings(patch) {
   return merged;
 }
 
+function loadSecrets() {
+  return readJson(PATHS.secrets, {});
+}
+
+/** Ecrit (ou supprime) la cle d un fournisseur dans .jarvis/secrets.json. */
+export function setSecret(provider, key) {
+  const secrets = loadSecrets();
+  const clean = String(key || '').trim();
+  if (clean) secrets[provider] = clean;
+  else delete secrets[provider];
+  writeJson(PATHS.secrets, secrets);
+  try { fs.chmodSync(PATHS.secrets, 0o600); } catch { /* ignore */ }
+  return true;
+}
+
 export function apiKeyFor(provider) {
   const def = PROVIDERS[provider];
   if (!def) return '';
   if (def.needsKey === false) return (process.env[def.apiKeyEnv] || 'local').trim();
-  return (process.env[def.apiKeyEnv] || '').trim();
+  const fromEnv = (process.env[def.apiKeyEnv] || '').trim();
+  if (fromEnv) return fromEnv;
+  return (loadSecrets()[provider] || '').trim();
 }
 
 export function providerBaseUrl(provider) {

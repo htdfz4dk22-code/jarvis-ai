@@ -13,9 +13,11 @@ const connPill = $('#conn-pill');
 const syncPill = $('#sync-pill');
 const btnAgents = $('#btn-agents');
 const btnSettings = $('#btn-settings');
+const btnIa = $('#btn-ia');
 const btnStop = $('#btn-stop');
 const drawer = $('#drawer');
 const approvalEl = $('#approval');
+const tutorialEl = $('#tutorial');
 const toastEl = $('#toast');
 
 /* ---------------- state ---------------- */
@@ -160,6 +162,10 @@ function handleEvent(evt) {
       appendDelta(evt.text);
       break;
 
+    case 'notice':
+      notice(evt.text);
+      break;
+
     case 'replace_text':
       if (state.currentAssistant) {
         state.currentAssistant.text = evt.text;
@@ -197,6 +203,14 @@ function handleEvent(evt) {
 
     case 'done': {
       state.busy = false;
+      if (evt.durationMs) {
+        const parts = [];
+        if (evt.firstTokenMs) parts.push('1er mot en ' + (evt.firstTokenMs / 1000).toFixed(1) + ' s');
+        parts.push('total ' + (evt.durationMs / 1000).toFixed(1) + ' s');
+        if (evt.toolsOffered) parts.push(evt.toolsOffered + ' outils proposés');
+        if (evt.toolsUsed) parts.push(evt.toolsUsed + ' utilisé(s)');
+        stateLabel.title = parts.join(' · ');
+      }
       if (state.currentAssistant) state.currentAssistant.el.classList.remove('thinking');
       const finalText = (evt.text || (state.currentAssistant && state.currentAssistant.text) || '').trim();
       state.currentAssistant = null;
@@ -331,7 +345,8 @@ $('#approval-deny').addEventListener('click', () => answerApproval(false));
 
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
-    if (!approvalEl.hidden) answerApproval(false);
+    if (!tutorialEl.hidden) closeTutorial();
+    else if (!approvalEl.hidden) answerApproval(false);
     else if (!drawer.hidden) drawer.hidden = true;
   }
   if (e.key === 'Enter' && !approvalEl.hidden) {
@@ -343,6 +358,139 @@ document.addEventListener('keydown', (e) => {
     inputEl.focus();
   }
 });
+
+/* ---------------- choix de l'IA ---------------- */
+let providersCache = [];
+
+function providerCard(p) {
+  const id = esc(p.id);
+  const tier = p.tier === 'gratuit' ? '<span class="tag tag-free">gratuit</span>' : '<span class="tag">payant</span>';
+  const state = p.hasKey ? '<span class="tag tag-ok">clé enregistrée</span>' : '<span class="tag">clé manquante</span>';
+  const options = (p.models || []).map((m) =>
+    '<option value="' + esc(m) + '"' + (m === p.currentModel ? ' selected' : '') + '>' + esc(m) + '</option>').join('');
+  const keyRow = p.id === 'ollama'
+    ? '<div class="v">Aucune clé. ' + (p.up ? 'Ollama répond.' : 'Ollama ne répond pas : lance « ollama serve ».') + '</div>'
+    : '<input type="password" class="prov-key" id="key-' + id + '" placeholder="' + esc(p.keyLabel) + '" value="" />' +
+      '<button class="ghost" data-save="' + id + '">Enregistrer</button>';
+
+  return '<div class="prov' + (p.enabled ? ' prov-on' : '') + '" data-prov="' + id + '">' +
+    '<div class="prov-head"><span class="prov-name">' + esc(p.label) + '</span>' + tier + state + '</div>' +
+    '<div class="v">' + esc(p.hint) + '</div>' +
+    '<div class="prov-row"><select class="prov-model" data-model-for="' + id + '">' + options + '</select></div>' +
+    '<div class="prov-row">' + keyRow + '</div>' +
+    '<div class="prov-row"><button class="primary" data-use="' + id + '">Utiliser ce modèle</button></div>' +
+    '</div>';
+}
+
+async function renderProvidersPanel() {
+  const panel = document.querySelector('[data-panel="ia"]');
+  if (!panel) return;
+  let data;
+  try {
+    data = await fetch('/api/providers').then((r) => r.json());
+  } catch {
+    panel.innerHTML = '<div class="v">Impossible de lire la liste des fournisseurs.</div>';
+    return;
+  }
+  providersCache = data.providers || [];
+  panel.innerHTML =
+    '<div class="field"><div class="v">Choisis l\'IA qui répond. Une seule est active à la fois ; JARVIS bascule sur les suivantes si elle ne répond pas.</div></div>' +
+    '<div class="field"><button class="ghost" id="prov-guide">Revoir le guide</button></div>' +
+    providersCache.map(providerCard).join('');
+
+  panel.querySelector('#prov-guide').addEventListener('click', () => openTutorial(0));
+
+  panel.querySelectorAll('[data-save]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const id = btn.getAttribute('data-save');
+      const input = panel.querySelector('#key-' + id);
+      const key = input ? input.value.trim() : '';
+      await fetch('/api/providers/' + id + '/key', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ key }),
+      });
+      input.value = '';
+      toast(key ? 'Clé enregistrée.' : 'Clé supprimée.');
+      state.health = await fetch('/api/health').then((r) => r.json());
+      renderModelPill();
+      renderProvidersPanel();
+    });
+  });
+
+  panel.querySelectorAll('[data-use]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const id = btn.getAttribute('data-use');
+      const select = panel.querySelector('[data-model-for="' + id + '"]');
+      const provider = providersCache.find((p) => p.id === id);
+      if (provider && !provider.hasKey) {
+        toast("Enregistre d'abord une clé pour ce fournisseur.");
+        return;
+      }
+      const res = await fetch('/api/providers/use', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ provider: id, model: select.value }),
+      }).then((r) => r.json());
+      if (res.error) return toast(res.error);
+      state.health = await fetch('/api/health').then((r) => r.json());
+      renderModelPill();
+      toast('Modèle actif : ' + select.value);
+      renderProvidersPanel();
+    });
+  });
+}
+
+/* ---------------- tutoriel ---------------- */
+const TUTORIAL = [
+  {
+    title: "Tu n'as aucune clé ? Commence par Ollama.",
+    body: [
+      'Ollama tourne déjà sur ton Mac : gratuit, sans limite, hors ligne.',
+      'Dans le Terminal : ollama pull llama3.2 — puis reviens ici et choisis llama3.2 dans la liste.',
+      "Clique « Utiliser ce modèle ». C'est tout, aucune inscription.",
+    ],
+  },
+  {
+    title: 'Tu as une clé (OpenAI, Claude, Gemini, DeepSeek, Kimi) ?',
+    body: [
+      'Clique sur le lien du fournisseur, crée une clé, copie-la.',
+      'Colle-la dans le champ du fournisseur, puis « Enregistrer ».',
+      "La clé reste sur ton disque, dans .jarvis/secrets.json. Elle n'est jamais envoyée ailleurs.",
+    ],
+  },
+  {
+    title: 'Vérifie que ça répond.',
+    body: [
+      'Clique « Utiliser ce modèle » sur le fournisseur choisi.',
+      'La pastille en haut doit afficher son nom.',
+      "Envoie un message dans le champ du bas. Si une réponse arrive, c'est branché.",
+    ],
+  },
+];
+
+let tutIndex = 0;
+
+function openTutorial(index = 0) {
+  tutIndex = Math.max(0, Math.min(TUTORIAL.length - 1, index));
+  const step = TUTORIAL[tutIndex];
+  $('#tut-step').textContent = step.title;
+  $('#tut-list').innerHTML = step.body.map((t) => '<li>' + esc(t) + '</li>').join('');
+  $('#tut-back').hidden = tutIndex === 0;
+  $('#tut-next').textContent = tutIndex === TUTORIAL.length - 1 ? 'Terminer' : 'Suivant';
+  tutorialEl.hidden = false;
+}
+
+function closeTutorial() {
+  tutorialEl.hidden = true;
+  try { localStorage.setItem('jarvis.tuto', '1'); } catch { /* ignore */ }
+}
+
+$('#tut-next').addEventListener('click', () => {
+  if (tutIndex >= TUTORIAL.length - 1) closeTutorial();
+  else openTutorial(tutIndex + 1);
+});
+$('#tut-back').addEventListener('click', () => openTutorial(tutIndex - 1));
 
 /* ---------------- settings ---------------- */
 async function loadSettings() {
@@ -369,6 +517,7 @@ async function saveSettings(patch) {
 }
 
 function renderSettingsPanel(s) {
+  const perf = (s.perf && s.perf.profile) || 'balanced';
   const langs = [['fr-FR', 'Français'], ['en-US', 'English (US)'], ['en-GB', 'English (UK)'], ['es-ES', 'Español'], ['de-DE', 'Deutsch'], ['it-IT', 'Italiano']];
   const langOpts = langs.map(([code, label]) => '<option value="' + code + '"' + (s.language === code ? ' selected' : '') + '>' + label + '</option>').join('');
 
@@ -385,6 +534,11 @@ function renderSettingsPanel(s) {
   const panel = document.querySelector('[data-panel="settings"]');
   panel.innerHTML =
     '<div class="field"><label>LANGUE DES RÉPONSES</label><select id="s-lang">' + langOpts + '</select></div>' +
+    '<div class="field"><label>PERFORMANCES</label><select id="s-perf">' +
+      '<option value="fast"' + (perf === 'fast' ? ' selected' : '') + '>Rapide — 12 outils, réponses courtes</option>' +
+      '<option value="balanced"' + (perf === 'balanced' ? ' selected' : '') + '>Équilibré — 20 outils</option>' +
+      '<option value="power"' + (perf === 'power' ? ' selected' : '') + '>Puissant — tous les outils, réponses longues</option>' +
+    '</select></div>' +
     '<div class="field"><label>PERSONNALITE</label><textarea id="s-personality">' + esc(s.personality) + '</textarea></div>' +
     '<div class="row"><div><div class="k">Gratuit uniquement</div><div class="v">ignore tous les modeles payants</div></div>' +
       '<div class="switch' + (s.freeOnly ? ' on' : '') + '" id="s-freeonly"><b></b></div></div>' +
@@ -394,6 +548,11 @@ function renderSettingsPanel(s) {
     '<div class="field"><label>MOD&Egrave;LE LOCAL (OLLAMA)</label><div id="s-ollama-box"><div class="v">detection...</div></div></div>' +
     '<div class="field" style="margin-top:18px"><label>MODELES</label>' + modelRows + '</div>' +
     '<div class="field"><label>FOURNISSEURS (.env)</label>' + provRows + '</div>';
+
+  panel.querySelector('#s-perf').addEventListener('change', async (e) => {
+    await saveSettings({ perf: { profile: e.target.value } });
+    toast('Profil : ' + e.target.selectedOptions[0].textContent.split('—')[0].trim());
+  });
 
   panel.querySelector('#s-lang').addEventListener('change', (e) => {
     state.settings.language = e.target.value;
@@ -605,12 +764,18 @@ function selectTab(tab) {
 
 document.querySelectorAll('.tab').forEach((t) => t.addEventListener('click', () => selectTab(t.dataset.tab)));
 btnSettings.addEventListener('click', () => toggleDrawer('settings'));
+btnIa.addEventListener('click', () => toggleDrawer('ia'));
 btnAgents.addEventListener('click', () => toggleDrawer('agents'));
 
 /* ---------------- boot ---------------- */
 fetch('/api/sync').then((r) => r.json()).then(renderSync).catch(() => {});
 
 loadSettings().then(() => {
+  renderProvidersPanel();
+  try {
+    if (!localStorage.getItem('jarvis.tuto')) setTimeout(() => openTutorial(0), 900);
+  } catch { /* ignore */ }
+
   setState('idle');
   inputEl.focus();
 });
