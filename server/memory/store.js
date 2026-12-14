@@ -50,7 +50,9 @@ export function listSessions() {
     .map((f) => {
       const id = f.replace(/\.jsonl$/, '');
       const msgs = readJsonl(path.join(PATHS.sessions, f), 5000);
-      return { id, count: msgs.length, last: msgs.at(-1)?.ts || 0 };
+      const firstUser = msgs.find((m) => m.role === 'user');
+      const preview = firstUser ? String(firstUser.content).replace(/\s+/g, ' ').slice(0, 60) : id;
+      return { id, count: msgs.length, last: msgs.at(-1)?.ts || 0, preview };
     })
     .sort((a, b) => b.last - a.last);
 }

@@ -7,43 +7,53 @@
 <link rel="stylesheet" href="/css/jarvis.css" />
 </head>
 <body>
-<div class="hud">
+<div class="app">
 
-  <header class="topbar">
-    <div class="brand">
-      <span class="brand-mark"></span>
-      <span class="brand-name">JARVIS</span>
-      <span class="brand-sub">assistant personnel</span>
-    </div>
-    <div class="topbar-mid">
-      <span id="model-pill" class="pill">Modèle : …</span>
-      <span id="conn-pill" class="pill pill-dim">déconnecté</span>
-      <span id="sync-pill" class="pill pill-dim" title="Cliquer pour synchroniser maintenant">synchro</span>
-    </div>
-    <div class="topbar-actions">
-      <button id="btn-agents" class="icon-btn" title="Agents et coordination">Agents</button>
-      <button id="btn-ia" class="icon-btn" title="Choisir l'IA">IA</button>
-      <button id="btn-settings" class="icon-btn" title="Réglages">Réglages</button>
-    </div>
-  </header>
-
-  <main class="stage">
-    <section class="core">
-      <canvas id="orb" width="420" height="420"></canvas>
-      <div class="core-status">
-        <span id="state-label">En veille</span>
-        <span id="wake-hint" class="hint">écris ta demande en bas</span>
+  <aside class="sidebar" id="sidebar">
+    <div class="side-head">
+      <div class="brand">
+        <span class="brand-mark">J</span>
+        <span class="brand-name">JARVIS</span>
       </div>
-    </section>
+    </div>
 
-    <section class="console">
-      <div id="log" class="log"></div>
+    <button id="btn-new" class="new-chat">
+      <span class="new-plus">+</span> Nouvelle discussion
+    </button>
+
+    <div class="side-label">Aujourd'hui</div>
+    <div class="sessions" id="sessions"></div>
+
+    <div class="side-bottom">
+      <button id="btn-ia" class="side-item">Choisir l'IA</button>
+      <button id="btn-agents" class="side-item">Agents</button>
+      <button id="btn-settings" class="side-item">Réglages</button>
+      <div class="side-status">
+        <span id="conn-pill" class="pill pill-dim">déconnecté</span>
+        <span id="sync-pill" class="pill pill-dim">synchro</span>
+      </div>
+    </div>
+  </aside>
+
+  <main class="main">
+    <header class="main-top">
+      <span id="model-pill" class="model-name">Modèle</span>
+      <button id="btn-sidebar" class="menu-btn" title="Menu">☰</button>
+    </header>
+
+    <div id="log" class="log"></div>
+
+    <div class="composer-wrap">
       <form id="composer" class="composer" autocomplete="off">
-        <input id="input" type="text" placeholder="Écris à JARVIS…" autocomplete="off" />
-        <button type="submit" id="btn-send">Envoyer</button>
-        <button type="button" id="btn-stop" class="ghost" hidden>Arrêter</button>
+        <input id="input" type="text" placeholder="Message JARVIS" autocomplete="off" />
+        <button type="button" id="btn-stop" class="round-btn" hidden title="Arrêter">■</button>
+        <button type="submit" id="btn-send" class="round-btn send" title="Envoyer">↑</button>
       </form>
-    </section>
+      <div class="under-composer">
+        <span id="state-label" class="state">En veille</span>
+        <span id="wake-hint" class="hint"></span>
+      </div>
+    </div>
   </main>
 
   <aside id="drawer" class="drawer" hidden>
@@ -52,6 +62,7 @@
       <button class="tab" data-tab="settings">Réglages</button>
       <button class="tab" data-tab="agents">Agents</button>
       <button class="tab" data-tab="tools">Outils</button>
+      <button id="drawer-close" class="tab" data-close="1">Fermer</button>
     </div>
     <div class="drawer-body" data-panel="ia"></div>
     <div class="drawer-body" data-panel="settings" hidden></div>

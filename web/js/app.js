@@ -9,6 +9,8 @@ const composerEl = $('#composer');
 const stateLabel = $('#state-label');
 const wakeHint = $('#wake-hint');
 const modelPill = $('#model-pill');
+const sessionsEl = $('#sessions');
+const sidebarEl = $('#sidebar');
 const connPill = $('#conn-pill');
 const syncPill = $('#sync-pill');
 const btnAgents = $('#btn-agents');
@@ -32,7 +34,8 @@ const state = {
   models: [],
 };
 
-const orb = createOrb($('#orb'));
+const orbCanvas = $('#orb');
+const orb = orbCanvas ? createOrb(orbCanvas) : { setState() {}, setLevel() {} };
 
 function esc(s) {
   return String(s == null ? '' : s)
@@ -96,6 +99,45 @@ function humanError(message) {
   if (m) return m[1];
   return raw.replace(/[{}"]/g, '').replace(/\s+/g, ' ').trim().slice(0, 240) || 'erreur inconnue';
 }
+
+/* ---------------- discussions ---------------- */
+function renderSessions(list) {
+  if (!sessionsEl) return;
+  const items = (list || []).slice(0, 40);
+  if (!items.length) { sessionsEl.innerHTML = '<div class="v" style="padding:8px 10px">Aucune discussion</div>'; return; }
+  sessionsEl.innerHTML = items.map((s) =>
+    '<button class="session-item' + (s.id === state.sessionId ? ' active' : '') + '" data-session="' + esc(s.id) + '">' +
+    esc(s.preview || s.id) + '</button>').join('');
+  sessionsEl.querySelectorAll('[data-session]').forEach((btn) => {
+    btn.addEventListener('click', () => switchSession(btn.getAttribute('data-session')));
+  });
+}
+
+async function refreshSessions() {
+  try {
+    const data = await fetch('/api/sessions').then((r) => r.json());
+    renderSessions(data.sessions || []);
+  } catch { /* ignore */ }
+}
+
+function switchSession(id) {
+  state.sessionId = id;
+  state.currentAssistant = null;
+  logEl.innerHTML = '';
+  socket.send({ type: 'history', sessionId: id });
+  refreshSessions();
+  sidebarEl.classList.remove('open');
+}
+
+function newChat() {
+  switchSession('s-' + Date.now().toString(36));
+  inputEl.focus();
+}
+
+$('#btn-new').addEventListener('click', newChat);
+$('#btn-sidebar').addEventListener('click', () => sidebarEl.classList.toggle('open'));
+const drawerClose = $('#drawer-close');
+if (drawerClose) drawerClose.addEventListener('click', () => { drawer.hidden = true; });
 
 /* ---------------- orbe ---------------- */
 const PULSE = { idle: 0.04, thinking: 0.42, tool: 0.3, error: 0.12 };
@@ -200,7 +242,7 @@ function handleEvent(evt) {
       break;
 
     case 'model':
-      modelPill.textContent = 'Modèle : ' + evt.model;
+      modelPill.textContent = evt.model;
       modelPill.className = 'pill';
       break;
 
@@ -252,6 +294,8 @@ function handleEvent(evt) {
 
     case 'done': {
       state.busy = false;
+      btnStop.hidden = true;
+      refreshSessions();
       if (evt.durationMs) {
         const parts = [];
         if (evt.firstTokenMs) parts.push('1er mot en ' + (evt.firstTokenMs / 1000).toFixed(1) + ' s');
@@ -292,12 +336,14 @@ function handleEvent(evt) {
 
     case 'error':
       state.busy = false;
+      btnStop.hidden = true;
       notice('Erreur : ' + humanError(evt.message), 'danger');
       setState('idle');
       break;
 
     case 'cancelled':
       state.busy = false;
+      btnStop.hidden = true;
       notice('Réponse interrompue.');
       setState('idle');
       break;
@@ -336,7 +382,7 @@ syncPill.addEventListener('click', async () => {
 
 function renderModelPill() {
   const active = (state.models || []).filter((m) => m.enabled && m.hasKey);
-  modelPill.textContent = 'Modèle : ' + (active.length ? active[0].model : 'aucun disponible');
+  modelPill.textContent = active.length ? active[0].model : 'aucun modèle disponible';
   modelPill.className = active.length ? 'pill' : 'pill pill-err';
 }
 
@@ -820,6 +866,7 @@ btnAgents.addEventListener('click', () => toggleDrawer('agents'));
 fetch('/api/sync').then((r) => r.json()).then(renderSync).catch(() => {});
 
 loadSettings().then(() => {
+  refreshSessions();
   renderProvidersPanel();
   try {
     if (!localStorage.getItem('jarvis.tuto')) setTimeout(() => openTutorial(0), 900);
