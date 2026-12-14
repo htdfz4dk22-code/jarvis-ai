@@ -116,6 +116,18 @@ function providerState() {
   });
 }
 
+app.get('/api/permissions', (_req, res) => {
+  const table = getSettings().permissions || {};
+  res.json({
+    tools: TOOLS.map((t) => ({
+      name: t.name,
+      description: t.description,
+      sensitive: !!t.sensitive,
+      mode: table[t.name] || (t.sensitive ? 'ask' : 'allow'),
+    })),
+  });
+});
+
 app.get('/api/providers', async (_req, res) => {
   const list = providerState();
   const ollama = await listOllamaModels();

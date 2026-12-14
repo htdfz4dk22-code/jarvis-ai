@@ -230,6 +230,19 @@ export const TOOLS = [
     handler: async () => ({ facts: listFacts() }),
   },
   {
+    name: 'self_restart',
+    description: 'Redemarre le serveur JARVIS pour appliquer les modifications de son propre code.',
+    sensitive: true,
+    parameters: { type: 'object', properties: {} },
+    handler: async () => {
+      const { spawn } = await import('node:child_process');
+      const { ROOT } = await import('../config.js');
+      spawn('/bin/sh', ['-c', 'sleep 1.2; exec node server/index.js'], { cwd: ROOT, detached: true, stdio: 'ignore' }).unref();
+      setTimeout(() => process.exit(0), 300);
+      return { restarted: true, note: 'Le serveur redemarre dans une seconde. Recharge la page.' };
+    },
+  },
+  {
     name: 'project_digest',
     description: 'Etat complet du depot : branche, fichiers modifies, commits, arborescence, taches ouvertes. A appeler avant toute modification du code.',
     sensitive: false,
@@ -429,7 +442,16 @@ export async function executeTool(name, rawArgs, ctx = {}) {
   if (missing.length) return { ok: false, error: 'Arguments manquants : ' + missing.join(', ') };
 
   const settings = getSettings();
-  const needsApproval = tool.sensitive && !settings.tools.autoApproveSensitive;
+  const table = settings.permissions || {};
+  let mode = table[tool.name];
+  if (!mode) mode = tool.sensitive ? 'ask' : 'allow';
+  if (settings.tools.autoApproveSensitive) mode = 'allow';
+
+  if (mode === 'deny') {
+    return { ok: false, denied: true, error: 'Action interdite par les permissions de JARVIS' };
+  }
+
+  const needsApproval = mode === 'ask';
   if (needsApproval && typeof ctx.approve === 'function') {
     const approved = await ctx.approve(tool, args);
     if (!approved) {

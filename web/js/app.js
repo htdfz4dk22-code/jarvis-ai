@@ -536,6 +536,65 @@ async function renderProvidersPanel() {
   });
 }
 
+/* ---------------- permissions ---------------- */
+const PERM_LABELS = { allow: 'Autoriser', ask: 'Demander', deny: 'Interdire' };
+const SELF_TOOLS = ['file_write', 'file_move', 'file_delete', 'self_restart'];
+
+async function renderPermissionsPanel() {
+  const panel = document.querySelector('[data-panel="permissions"]');
+  if (!panel) return;
+  let data;
+  try {
+    data = await fetch('/api/permissions').then((r) => r.json());
+  } catch {
+    panel.innerHTML = '<div class="v">Permissions illisibles.</div>';
+    return;
+  }
+  const tools = data.tools || [];
+  const selfAll = SELF_TOOLS.every((n) => (tools.find((t) => t.name === n) || {}).mode === 'allow');
+
+  const row = (t) => {
+    const options = ['allow', 'ask', 'deny'].map((m) =>
+      '<option value="' + m + '"' + (t.mode === m ? ' selected' : '') + '>' + PERM_LABELS[m] + '</option>').join('');
+    return '<div class="perm-row">' +
+      '<div class="perm-text"><span class="perm-name">' + esc(t.name) + '</span>' +
+      '<span class="v">' + esc(t.description.slice(0, 90)) + '</span></div>' +
+      '<select class="perm-select" data-perm="' + esc(t.name) + '">' + options + '</select></div>';
+  };
+
+  const sensitive = tools.filter((t) => t.sensitive);
+  const others = tools.filter((t) => !t.sensitive);
+
+  panel.innerHTML =
+    '<div class="field"><div class="v">Définis ce que JARVIS peut faire sans te demander. « Demander » affiche une fenêtre de confirmation.</div></div>' +
+    '<div class="row"><div><div class="k">JARVIS peut modifier ses propres fichiers</div>' +
+      '<div class="v">écriture, déplacement, suppression et redémarrage du serveur</div></div>' +
+      '<div class="switch' + (selfAll ? ' on' : '') + '" id="perm-self"><b></b></div></div>' +
+    '<div class="field" style="margin-top:14px"><label>ACTIONS SENSIBLES</label>' + sensitive.map(row).join('') + '</div>' +
+    '<div class="field"><label>AUTRES OUTILS</label>' + others.map(row).join('') + '</div>';
+
+  const saveModes = async (patch) => {
+    await saveSettings({ permissions: { ...((state.settings && state.settings.permissions) || {}), ...patch } });
+    state.health = await fetch('/api/health').then((r) => r.json());
+    renderPermissionsPanel();
+  };
+
+  panel.querySelector('#perm-self').addEventListener('click', async (e) => {
+    const on = !e.currentTarget.classList.contains('on');
+    e.currentTarget.classList.toggle('on', on);
+    const patch = {};
+    for (const n of SELF_TOOLS) patch[n] = on ? 'allow' : 'ask';
+    await saveModes(patch);
+    toast(on ? 'JARVIS peut modifier son code.' : 'JARVIS redemandera avant de toucher à son code.');
+  });
+
+  panel.querySelectorAll('[data-perm]').forEach((sel) => {
+    sel.addEventListener('change', async () => {
+      await saveModes({ [sel.getAttribute('data-perm')]: sel.value });
+    });
+  });
+}
+
 /* ---------------- tutoriel ---------------- */
 const TUTORIAL = [
   {
@@ -868,6 +927,7 @@ fetch('/api/sync').then((r) => r.json()).then(renderSync).catch(() => {});
 loadSettings().then(() => {
   refreshSessions();
   renderProvidersPanel();
+  renderPermissionsPanel();
   try {
     if (!localStorage.getItem('jarvis.tuto')) setTimeout(() => openTutorial(0), 900);
   } catch { /* ignore */ }

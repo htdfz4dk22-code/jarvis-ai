@@ -12,6 +12,7 @@ Tout changement ici casse l autre poste : ajoute en fin de section, ne renomme p
 | DELETE | `/api/history?session=` | vide une session |
 | GET | `/api/memory` | faits long terme |
 | POST | `/api/memory` | `{ text, tags }` |
+| GET | `/api/permissions` | mode de chaque outil : allow / ask / deny |
 | GET | `/api/providers` | fournisseurs, cles (masquees), modele courant |
 | POST | `/api/providers/:id/key` | `{ key }` -> ecrit dans `.jarvis/secrets.json` |
 | POST | `/api/providers/use` | `{ provider, model }` -> definit l IA active |
@@ -30,7 +31,7 @@ Serveur -> client : `ready`, `history`, `user`, `status`, `model`, `fallback`,
 `delta`, `tool_call`, `tool_result`, `approval_request`, `approval_timeout`,
 `usage`, `done`, `pair`, `cancelled`, `error`.
 
-## Outils (39)
+## Outils (40)
 
 Systeme : `shell_run`, `app_open`, `app_quit`, `app_list`, `app_running`,
 `file_read`, `file_list`, `file_write`, `file_move`, `file_delete`,

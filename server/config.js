@@ -116,6 +116,8 @@ const DEFAULTS = {
   perf: { profile: 'balanced' },
   agents: { dev: 'deepseek-chat', auditor: 'deepseek-reasoner' },
   tools: { autoApproveSafe: true, autoApproveSensitive: false, shellTimeoutMs: 60000 },
+  // Par outil : 'ask' (demander), 'allow' (autoriser sans demander), 'deny' (interdire)
+  permissions: {},
   memory: { maxContextMessages: 24, longTermPerTurn: 6 },
   sync: { enabled: true, intervalMs: 300000 },
 };

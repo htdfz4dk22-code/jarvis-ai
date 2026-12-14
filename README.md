@@ -162,3 +162,14 @@ courant de `shell_run`. Redémarrer le serveur après modification.
 
 Toute action sensible (shell, écriture/suppression de fichier, lancement d'app) déclenche
 une demande de confirmation dans l'UI. Rien ne s'exécute sans validation explicite.
+
+## Permissions
+
+L'onglet **Permissions** (bouton Réglages) donne trois etats par outil : Autoriser, Demander, Interdire.
+Par defaut, tout ce qui est sensible demande confirmation.
+
+Interrupteur **« JARVIS peut modifier ses propres fichiers »** : autorise `file_write`,
+`file_move`, `file_delete` et `self_restart` sans confirmation. JARVIS peut alors corriger
+son propre code, puis redemarrer le serveur pour l appliquer.
+
+## Securite
