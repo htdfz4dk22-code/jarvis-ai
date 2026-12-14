@@ -61,8 +61,8 @@ export const CATALOG = [
   },
   {
     id: 'nvidia',
-    label: 'NVIDIA NIM (credits gratuits)',
-    hint: 'build.nvidia.com -> Get API Key',
+    label: 'NVIDIA NIM (essai gratuit, sans expiration)',
+    hint: 'build.nvidia.com -> Get API Key (debit limite, non publie)',
     keyLabel: 'nvapi-...',
     models: ['deepseek-ai/deepseek-r1', 'meta/llama-3.3-70b-instruct', 'qwen/qwen2.5-coder-32b-instruct'],
     tier: 'gratuit',
