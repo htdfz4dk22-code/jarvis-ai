@@ -47,6 +47,56 @@ function toast(message, ms = 2200) {
   toast._t = setTimeout(() => { toastEl.hidden = true; }, ms);
 }
 
+/* ---------------- rendu lisible ---------------- */
+
+/** Transforme le markdown brut d'un modele en texte presentable, sans injection HTML. */
+function renderRich(text) {
+  const escaped = esc(text || '');
+  const lines = escaped.split('\n').map((line) => {
+    let out = line
+      .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+      .replace(/__(.+?)__/g, '<strong>$1</strong>')
+      .replace(/`([^`]+)`/g, '<code>$1</code>')
+      .replace(/^#{1,6}\s*(.+)$/, '<strong>$1</strong>');
+    if (/^\s*[-*]\s+/.test(out)) out = '&nbsp;&nbsp;• ' + out.replace(/^\s*[-*]\s+/, '');
+    else if (/^\s*\d+\.\s+/.test(out)) out = out.replace(/^(\s*)(\d+)\.\s+/, '$1$2. ');
+    return out;
+  });
+  return lines.join('<br>');
+}
+
+/** Un resultat d'outil doit se lire, pas s'afficher en JSON brut. */
+function formatOutput(value) {
+  if (value === null || value === undefined) return 'aucun resultat';
+  if (typeof value === 'string') return value;
+  if (typeof value === 'number' || typeof value === 'boolean') return String(value);
+  if (Array.isArray(value)) {
+    if (!value.length) return 'liste vide';
+    return value.map((v) => (typeof v === 'object' ? '- ' + JSON.stringify(v) : '- ' + String(v))).join('\n').slice(0, 4000);
+  }
+  const lines = [];
+  for (const [k, v] of Object.entries(value)) {
+    if (v === null || v === undefined || v === '') continue;
+    const label = String(k).replace(/_/g, ' ');
+    if (typeof v === 'object') {
+      const preview = Array.isArray(v) ? v.length + ' element(s)' : Object.keys(v).length + ' champ(s)';
+      lines.push(label + ' : ' + preview);
+      lines.push(JSON.stringify(v, null, 2).split('\n').slice(0, 14).map((l) => '    ' + l).join('\n'));
+    } else {
+      lines.push(label + ' : ' + String(v).slice(0, 600));
+    }
+  }
+  return lines.join('\n').slice(0, 6000) || 'termine';
+}
+
+/** Les erreurs d'API arrivent en JSON : on n'en garde que la phrase utile. */
+function humanError(message) {
+  const raw = String(message || '');
+  const m = /"message"\s*:\s*"([^"]{1,240})"/.exec(raw);
+  if (m) return m[1];
+  return raw.replace(/[{}"]/g, '').replace(/\s+/g, ' ').trim().slice(0, 240) || 'erreur inconnue';
+}
+
 /* ---------------- orbe ---------------- */
 const PULSE = { idle: 0.04, thinking: 0.42, tool: 0.3, error: 0.12 };
 
@@ -92,7 +142,7 @@ function appendDelta(chunk) {
   const a = state.currentAssistant;
   a.el.classList.remove('thinking');
   a.text += chunk;
-  a.body.textContent = a.text;
+  a.body.innerHTML = renderRich(a.text);
   scrollLog();
 }
 
@@ -169,14 +219,14 @@ function handleEvent(evt) {
     case 'replace_text':
       if (state.currentAssistant) {
         state.currentAssistant.text = evt.text;
-        state.currentAssistant.el.querySelector('.msg-body').textContent = evt.text;
+        state.currentAssistant.el.querySelector('.msg-body').innerHTML = renderRich(evt.text);
       }
       break;
 
     case 'tool_call':
       setState('tool');
       currentToolChip = addToolChip(evt.name, evt.args, evt.agent);
-      try { currentToolChip.querySelector('pre').textContent = JSON.stringify(JSON.parse(evt.args || '{}'), null, 2); }
+      try { currentToolChip.querySelector('pre').textContent = formatOutput(JSON.parse(evt.args || '{}')); }
       catch { currentToolChip.querySelector('pre').textContent = evt.args || ''; }
       currentToolChip.addEventListener('click', () => currentToolChip.classList.toggle('open'));
       break;
@@ -186,8 +236,7 @@ function handleEvent(evt) {
       if (chip) {
         chip.classList.add(evt.ok ? 'ok' : 'err');
         chip.querySelector('.res').textContent = evt.ok ? 'réussi' : (evt.denied ? 'refusé' : 'échec');
-        const out = typeof evt.output === 'string' ? evt.output : JSON.stringify(evt.output, null, 2);
-        chip.querySelector('pre').textContent += '\n\n=> ' + out;
+        chip.querySelector('pre').textContent += '\n\nRésultat :\n' + formatOutput(evt.output);
       }
       break;
     }
@@ -238,12 +287,12 @@ function handleEvent(evt) {
 
     case 'sync_error':
       renderSync({ ok: false, error: evt.message });
-      notice('Synchronisation impossible : ' + evt.message, 'danger');
+      notice('Synchronisation impossible : ' + humanError(evt.message), 'danger');
       break;
 
     case 'error':
       state.busy = false;
-      notice('Erreur : ' + evt.message, 'danger');
+      notice('Erreur : ' + humanError(evt.message), 'danger');
       setState('idle');
       break;
 
@@ -287,7 +336,7 @@ syncPill.addEventListener('click', async () => {
 
 function renderModelPill() {
   const active = (state.models || []).filter((m) => m.enabled && m.hasKey);
-  modelPill.textContent = 'Modèle : ' + (active.length ? active[0].name : 'aucun disponible');
+  modelPill.textContent = 'Modèle : ' + (active.length ? active[0].model : 'aucun disponible');
   modelPill.className = active.length ? 'pill' : 'pill pill-err';
 }
 

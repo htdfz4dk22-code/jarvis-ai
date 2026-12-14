@@ -68,7 +68,7 @@ export async function runWithFallback({ role, preferred, messages, tools, temper
     const def = PROVIDERS[candidate.provider];
     let produced = false;
     try {
-      onEvent?.({ type: 'model', model: candidate.name, provider: candidate.provider, index: i });
+      onEvent?.({ type: 'model', model: candidate.model, name: candidate.name, provider: candidate.provider, index: i });
       onEvent?.({ type: 'status', state: 'thinking', model: candidate.name });
 
       let text = '';
@@ -102,13 +102,13 @@ export async function runWithFallback({ role, preferred, messages, tools, temper
       }
 
       if (!produced && !text.trim()) throw new LLMError('Reponse vide', { retryable: true });
-      return { text, reasoning, toolCalls, model: candidate.name, usage };
+      return { text, reasoning, toolCalls, model: candidate.model, name: candidate.name, usage };
     } catch (err) {
       lastError = err;
       const next = chain[i + 1];
       if (err?.name === 'AbortError' || signal?.aborted) throw err;
       if (produced || !next) {
-        throw new LLMError(candidate.name + ' : ' + err.message, { status: err.status, retryable: err.retryable });
+        throw new LLMError(candidate.model + ' : ' + err.message, { status: err.status, retryable: err.retryable });
       }
       onEvent?.({ type: 'fallback', from: candidate.name, to: next.name, reason: err.message });
     }
