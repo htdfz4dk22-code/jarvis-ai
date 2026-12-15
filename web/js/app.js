@@ -114,10 +114,28 @@ function renderSessions(list) {
   const items = (list || []).slice(0, 40);
   if (!items.length) { sessionsEl.innerHTML = '<div class="v" style="padding:8px 10px">Aucune discussion</div>'; return; }
   sessionsEl.innerHTML = items.map((s) =>
-    '<button class="session-item' + (s.id === state.sessionId ? ' active' : '') + '" data-session="' + esc(s.id) + '">' +
-    esc(s.preview || s.id) + '</button>').join('');
-  sessionsEl.querySelectorAll('[data-session]').forEach((btn) => {
-    btn.addEventListener('click', () => switchSession(btn.getAttribute('data-session')));
+    '<div class="session-wrap' + (s.id === state.sessionId ? ' active' : '') + '" data-session="' + esc(s.id) + '">' +
+      '<button class="session-item" data-session="' + esc(s.id) + '">' + esc(s.preview || s.id) + '</button>' +
+      '<button class="session-del" title="Supprimer" data-del="' + esc(s.id) + '">×</button>' +
+    '</div>').join('');
+  sessionsEl.querySelectorAll('.session-item').forEach((btn) => {
+    btn.addEventListener('click', (e) => { e.stopPropagation(); switchSession(btn.getAttribute('data-session')); });
+  });
+  sessionsEl.querySelectorAll('[data-del]').forEach((btn) => {
+    btn.addEventListener('click', async (e) => {
+      e.stopPropagation();
+      const id = btn.getAttribute('data-del');
+      const wrap = btn.closest('.session-wrap');
+      if (!confirm('Supprimer cette discussion ?')) return;
+      try {
+        await fetch('/api/sessions/' + encodeURIComponent(id), { method: 'DELETE' });
+        if (state.sessionId === id) newChat();
+        else refreshSessions();
+        toast('Discussion supprimée.');
+      } catch {
+        toast('Suppression impossible.');
+      }
+    });
   });
 }
 

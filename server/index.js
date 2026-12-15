@@ -128,6 +128,11 @@ app.delete('/api/history', (req, res) => {
   res.json({ cleared: true });
 });
 
+app.delete('/api/sessions/:id', (req, res) => {
+  clearHistory(req.params.id);
+  res.json({ deleted: req.params.id });
+});
+
 app.get('/api/sessions', (_req, res) => res.json({ sessions: listSessions() }));
 
 app.get('/api/memory', (_req, res) => res.json({ facts: listFacts() }));
