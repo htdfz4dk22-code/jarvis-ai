@@ -927,12 +927,54 @@ async function refreshAgents() {
 }
 
 /* ---------------- tools panel ---------------- */
-function renderToolsPanel() {
+async function renderToolsPanel() {
   const panel = document.querySelector('[data-panel="tools"]');
   const tools = (state.health && state.health.tools) || [];
-  panel.innerHTML = tools.map((t) =>
-    '<div class="row"><span class="k">' + esc(t.name) + '</span><span class="v ' + (t.sensitive ? 'danger' : '') + '">' + (t.sensitive ? 'confirmation' : 'libre') + '</span></div>'
-  ).join('') || '<div class="v">aucun outil</div>';
+  let mcp = { servers: [] };
+  try { mcp = await fetch('/api/mcp').then((r) => r.json()); } catch { /* ignore */ }
+
+  const servers = (mcp.servers || []).map((sv) =>
+    '<div class="row"><div style="flex:1;min-width:0">' +
+      '<div class="k">' + esc(sv.name) + ' <span class="tag' + (sv.connected ? ' tag-ok' : '') + '">' + (sv.connected ? sv.tools + ' outils' : (sv.enabled ? 'non connecté' : 'désactivé')) + '</span></div>' +
+      '<div class="v" style="word-break:break-all">' + esc(sv.command) + '</div>' +
+      (sv.error ? '<div class="v danger">' + esc(sv.error) + '</div>' : '') +
+      (sv.note ? '<div class="v">' + esc(sv.note) + '</div>' : '') +
+    '</div>' +
+    '<div class="switch' + (sv.enabled ? ' on' : '') + '" data-mcp="' + esc(sv.name) + '"><b></b></div></div>').join('');
+
+  panel.innerHTML =
+    '<div class="field"><label>SERVEURS MCP</label>' + servers +
+      '<div class="v" style="margin-top:8px">Fichier : ' + esc(mcp.configFile || '') + '</div>' +
+      '<div class="v">Roblox : plugin Studio + Allow HTTP Requests. Unity : paquet MCP for Unity. Unreal : plugin EngineWire.</div>' +
+      '<div class="row" style="border:none"><button class="ghost" id="mcp-reload">Reconnecter</button></div>' +
+    '</div>' +
+    '<div class="field"><label>OUTILS (' + tools.length + ')</label>' + (tools.map((t) =>
+      '<div class="row"><span class="k">' + esc(t.name) + '</span><span class="v ' + (t.sensitive ? 'danger' : '') + '">' + (t.sensitive ? 'confirmation' : 'libre') + '</span></div>'
+    ).join('') || '<div class="v">aucun outil</div>') + '</div>';
+
+  panel.querySelectorAll('[data-mcp]').forEach((el) => {
+    el.addEventListener('click', async () => {
+      const name = el.getAttribute('data-mcp');
+      const on = !el.classList.contains('on');
+      el.classList.toggle('on', on);
+      toast(on ? 'Connexion à ' + name + '…' : name + ' désactivé');
+      await fetch('/api/mcp/server', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ name, enabled: on }),
+      });
+      state.health = await fetch('/api/health').then((r) => r.json());
+      renderToolsPanel();
+    });
+  });
+
+  const reload = panel.querySelector('#mcp-reload');
+  if (reload) reload.addEventListener('click', async () => {
+    toast('Reconnexion…');
+    await fetch('/api/mcp/reload', { method: 'POST' });
+    state.health = await fetch('/api/health').then((r) => r.json());
+    renderToolsPanel();
+  });
 }
 
 /* ---------------- drawer ---------------- */

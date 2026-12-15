@@ -517,6 +517,23 @@ export function selectTools(query, budget = 20) {
 
 const BY_NAME = new Map(TOOLS.map((t) => [t.name, t]));
 
+/** Ajoute des outils a chaud (utilise par les serveurs MCP). */
+export function registerTools(list) {
+  let added = 0;
+  for (const t of list || []) {
+    if (!t || !t.name || BY_NAME.has(t.name)) continue;
+    TOOLS.push(t);
+    BY_NAME.set(t.name, t);
+    TOOL_INDEX.push({
+      tool: t,
+      words: new Set(tokens(t.name + ' ' + (t.description || '')).map(stem)),
+      name: t.name,
+    });
+    added += 1;
+  }
+  return added;
+}
+
 
 /**
  * Execute un outil. ctx = { agent, approve(tool, args) -> Promise<boolean> }

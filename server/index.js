@@ -20,6 +20,7 @@ import { startAutoSync, syncOnce, syncState } from './sync.js';
 import { listOllamaModels } from './llm/ollama.js';
 import { listFreeModels } from './llm/openrouter.js';
 import { TOOLS } from './tools/index.js';
+import { loadMcp, status as mcpStatus, mcpConfig, saveMcpConfig, stopAll as stopMcp } from './mcp/manager.js';
 
 
 /** Identite du code en cours d execution : permet de reperer un clone ou un process en retard. */
@@ -115,6 +116,27 @@ function providerState() {
     };
   });
 }
+
+app.get('/api/mcp', (_req, res) => res.json(mcpStatus()));
+
+app.post('/api/mcp/reload', async (_req, res) => {
+  res.json(await loadMcp({ force: true }));
+});
+
+app.post('/api/mcp/server', async (req, res) => {
+  const { name, enabled, command, args, autoApprove } = req.body || {};
+  if (!name) return res.status(400).json({ error: 'nom requis' });
+  const cfg = mcpConfig();
+  cfg.servers[name] = {
+    ...(cfg.servers[name] || {}),
+    ...(enabled !== undefined ? { enabled: !!enabled } : {}),
+    ...(command !== undefined ? { command } : {}),
+    ...(args !== undefined ? { args } : {}),
+    ...(autoApprove !== undefined ? { autoApprove: !!autoApprove } : {}),
+  };
+  saveMcpConfig(cfg);
+  res.json(await loadMcp({ force: true }));
+});
 
 app.get('/api/routing', (_req, res) => res.json(getSettings().routing || {}));
 app.post('/api/routing', (req, res) => res.json(saveSettings({ routing: req.body || {} }).routing));
@@ -349,6 +371,11 @@ server.on('listening', () => {
   console.log('  JARVIS  ->  http://localhost:' + port);
   console.log('  modeles actifs : ' + (models.map((m) => m.name).join(', ') || 'AUCUN (renseigne DEEPSEEK_API_KEY dans .env)'));
   console.log('  outils : ' + TOOLS.length);
+  loadMcp().then((st) => {
+    const up = st.servers.filter((x) => x.connected).length;
+    if (up) console.log('  mcp : ' + up + ' serveur(s) connecte(s), ' + TOOLS.length + ' outils au total');
+  }).catch((err) => console.error('  mcp :', err.message));
+
   const sync = startAutoSync({ emit: broadcast });
   console.log('  synchro : ' + (sync.enabled ? 'toutes les ' + Math.round(sync.intervalMs / 60000) + ' min' : 'desactivee'));
   console.log('');
@@ -357,6 +384,7 @@ server.on('listening', () => {
 listen(basePort);
 
 process.on('SIGINT', () => {
+  stopMcp();
   wss.clients.forEach((c) => c.close());
   server.close(() => process.exit(0));
   setTimeout(() => process.exit(0), 1500);

@@ -12,6 +12,9 @@ Tout changement ici casse l autre poste : ajoute en fin de section, ne renomme p
 | DELETE | `/api/history?session=` | vide une session |
 | GET | `/api/memory` | faits long terme |
 | POST | `/api/memory` | `{ text, tags }` |
+| GET | `/api/mcp` | serveurs MCP : etat, outils, commande |
+| POST | `/api/mcp/reload` | reconnecte les serveurs actifs |
+| POST | `/api/mcp/server` | `{ name, enabled, command, args }` |
 | GET | `/api/permissions` | mode de chaque outil : allow / ask / deny |
 | GET | `/api/providers` | fournisseurs, cles (masquees), modele courant |
 | POST | `/api/providers/:id/key` | `{ key }` -> ecrit dans `.jarvis/secrets.json` |

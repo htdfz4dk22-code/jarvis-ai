@@ -194,6 +194,30 @@ Pour le retirer :
 Le modele ne recoit jamais les 202 : `selectTools` en envoie ~10-20 selon la demande
 (racines de mots, francais accepte), et `find_tools` lui permet d en decouvrir d autres.
 
+## Serveurs MCP (Roblox, Unity, Unreal)
+
+JARVIS sait piloter n'importe quel serveur MCP en stdio. La configuration est dans
+`.jarvis/mcp.json` (cree au premier lancement) :
+
+```json
+{
+  "servers": {
+    "roblox": { "enabled": true, "command": "npx", "args": ["-y", "robloxstudio-mcp@latest"] },
+    "unity":  { "enabled": true, "command": "uvx", "args": ["--from", "mcpforunityserver", "mcp-for-unity"] },
+    "unreal": { "enabled": true, "command": "npx", "args": ["-y", "unreal-mcp"] }
+  }
+}
+```
+
+Chaque serveur actif expose ses outils sous `mcp_<serveur>_<outil>` (confirmation demandee par
+defaut ; `"autoApprove": true` pour s'en passer). L'onglet **Outils** affiche l'etat de chaque
+serveur et permet de reconnecter.
+
+Prerequis par editeur :
+- **Roblox** : plugin Studio (robloxstudio-mcp) + *Allow HTTP Requests* dans les reglages de l'experience.
+- **Unity** : paquet `CoplayDev/unity-mcp` via Package Manager, puis *Window > MCP for Unity*.
+- **Unreal** : plugin `ChiR24/Unreal_mcp` (EngineWire), serveur TypeScript a lancer.
+
 ## Permissions
 
 L'onglet **Permissions** (bouton Réglages) donne trois etats par outil : Autoriser, Demander, Interdire.
