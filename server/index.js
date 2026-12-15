@@ -21,6 +21,7 @@ import { listOllamaModels } from './llm/ollama.js';
 import { listFreeModels } from './llm/openrouter.js';
 import { TOOLS } from './tools/index.js';
 import { loadMcp, status as mcpStatus, mcpConfig, saveMcpConfig, stopAll as stopMcp } from './mcp/manager.js';
+import * as games from './tools/games.js';
 
 
 /** Identite du code en cours d execution : permet de reperer un clone ou un process en retard. */
@@ -85,6 +86,7 @@ app.use((req, res, next) => {
 });
 app.use(express.static(path.join(ROOT, 'web')));
 app.use('/tts', express.static(path.join(PATHS.state, 'tts')));
+app.use('/games', express.static(games.GAMES_DIR));
 
 /* ---------------------- REST ---------------------- */
 

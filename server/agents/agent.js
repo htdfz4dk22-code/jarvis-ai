@@ -20,7 +20,7 @@ async function runCall(call, { agent, approve, emit }) {
   let out;
   try {
     const parsed = JSON.parse(call.function.arguments || '{}');
-    out = await executeTool(call.function.name, parsed, { agent, approve });
+    out = await executeTool(call.function.name, parsed, { agent, approve, emit });
   } catch (err) {
     out = { ok: false, error: 'Arguments illisibles : ' + err.message };
   }

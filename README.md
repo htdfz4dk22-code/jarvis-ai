@@ -228,6 +228,19 @@ Depuis une autre origine (ex : une app hebergee), JARVIS exige un jeton :
 Le jeton se passe en en-tete `x-jarvis-token` (HTTP) ou en `?token=` (WebSocket).
 Sans jeton : 401. Avec jeton mais origine non autorisee : 403. En localhost : rien n est demande.
 
+## Créer un jeu en un prompt
+
+JARVIS peut générer un jeu web complet (HTML + canvas + script) en une seule demande.
+Derrière, il écrit le code dans `games/<nom>/`, le vérifie (canvas, boucle de rendu,
+équilibre des accolades), et **corrige tout seul** si la vérification échoue, jusqu'à
+4 essais, puis ouvre le jeu dans le navigateur.
+
+Outils : `game_build` (tout-en-un), `game_create`, `game_write`, `game_check`,
+`game_lint`, `game_play`, `game_list`. Les jeux sont servis sur `/games/<nom>/`.
+
+Condition : un modèle suffisamment capable et rapide (Groq, Gemini, DeepSeek). Le petit
+modèle local (llama3.2:3b) dépasse le délai sur une génération complète de jeu.
+
 ## Permissions
 
 L'onglet **Permissions** (bouton Réglages) donne trois etats par outil : Autoriser, Demander, Interdire.

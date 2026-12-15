@@ -14,6 +14,8 @@ import { TIME_TOOLS } from './kits/time.js';
 import { DEV_TOOLS } from './kits/dev.js';
 import { BLENDER_TOOLS, UNITY_TOOLS, UNREAL_TOOLS } from './kits/gamedev.js';
 import { LANGUAGE_TOOLS } from './kits/languages.js';
+import { GAME_TOOLS } from './kits/gamebuild.js';
+import * as games from './games.js';
 import { syncOnce, syncState } from '../sync.js';
 import { listOllamaModels } from '../llm/ollama.js';
 import { listFreeModels } from '../llm/openrouter.js';
@@ -305,6 +307,48 @@ export const TOOLS = [
     handler: code.codeRollback,
   },
   {
+    name: 'game_create',
+    description: 'Cree un nouveau jeu web : un dossier avec un squelette HTML/canvas pret a remplir.',
+    sensitive: false,
+    parameters: { type: 'object', properties: { name: str('Nom du jeu'), width: num('Largeur du canvas'), height: num('Hauteur du canvas') }, required: ['name'] },
+    handler: games.gameCreate,
+  },
+  {
+    name: 'game_write',
+    description: 'Ecrit le code du jeu (une page HTML complete avec un <canvas>).',
+    sensitive: true,
+    parameters: { type: 'object', properties: { name: str('Nom du jeu'), code: str('HTML complet') }, required: ['name', 'code'] },
+    handler: games.gameWrite,
+  },
+  {
+    name: 'game_check',
+    description: 'Verifie qu un jeu charge : canvas, contexte 2D, boucle de rendu, HTML complet.',
+    sensitive: false,
+    parameters: { type: 'object', properties: { name: str('Nom du jeu') }, required: ['name'] },
+    handler: games.gameCheck,
+  },
+  {
+    name: 'game_lint',
+    description: 'Analyse le code du jeu : parentheses, accolades et crochets desequilibres.',
+    sensitive: false,
+    parameters: { type: 'object', properties: { name: str('Nom du jeu') }, required: ['name'] },
+    handler: games.gameLint,
+  },
+  {
+    name: 'game_play',
+    description: 'Ouvre le jeu dans le navigateur.',
+    sensitive: false,
+    parameters: { type: 'object', properties: { name: str('Nom du jeu') }, required: ['name'] },
+    handler: games.gamePlay,
+  },
+  {
+    name: 'game_list',
+    description: 'Liste les jeux crees.',
+    sensitive: false,
+    parameters: { type: 'object', properties: {} },
+    handler: async () => ({ games: games.listGames() }),
+  },
+  {
     name: 'project_digest',
     description: 'Etat complet du depot : branche, fichiers modifies, commits, arborescence, taches ouvertes. A appeler avant toute modification du code.',
     sensitive: false,
@@ -435,7 +479,7 @@ TOOLS.push({
 // --- kits d outils supplementaires, ajoutes aux outils coeur ---
 {
   const seen = new Set(TOOLS.map((t) => t.name));
-  for (const kit of [SYSTEM_TOOLS, MACOS_TOOLS, TEXT_TOOLS, NET_TOOLS, TIME_TOOLS, DEV_TOOLS, BLENDER_TOOLS, UNITY_TOOLS, UNREAL_TOOLS, LANGUAGE_TOOLS]) {
+  for (const kit of [SYSTEM_TOOLS, MACOS_TOOLS, TEXT_TOOLS, NET_TOOLS, TIME_TOOLS, DEV_TOOLS, BLENDER_TOOLS, UNITY_TOOLS, UNREAL_TOOLS, LANGUAGE_TOOLS, GAME_TOOLS]) {
     for (const t of kit) {
       if (!seen.has(t.name)) { TOOLS.push(t); seen.add(t.name); }
     }

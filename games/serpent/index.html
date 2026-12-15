@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>serpent</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; background: #0d1117; overflow: hidden; }
+  body { display: flex; flex-direction: column; align-items: center; justify-content: center; font-family: system-ui, sans-serif; }
+  canvas { background: #111; border: 1px solid #30363d; border-radius: 8px; box-shadow: 0 0 40px rgba(0,0,0,0.6); }
+  #hud { color: #8b949e; font-size: 13px; margin-top: 10px; text-align: center; }
+  #hud b { color: #e6edf3; }
+</style>
+</head>
+<body>
+<canvas id="game" width="800" height="600"></canvas>
+<div id="hud"></div>
+<script>
+/* ==== JEU GENERE PAR JARVIS ==== */
+// ÉCRIS TON JEU ICI. Les variables suivantes sont déjà prêtes :
+//   ctx    : contexte 2D du canvas (800x600)
+//   keys   : ensemble des touches enfoncées (utilise keys.has('ArrowLeft'), etc.)
+//   loop(fn) : appelle fn(dt) à chaque frame ; dt = secondes depuis la dernière frame
+//   hud(text) : affiche le texte en bas du canvas
+// Exemple minimal :
+//   let x = 400, y = 300;
+//   loop((dt) => { x += (keys.has('ArrowRight') - keys.has('ArrowLeft')) * 200 * dt; ctx.fillStyle='#58a6ff'; ctx.fillRect(x,y,20,20); hud('x=' + Math.round(x)); });
+
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+const keys = new Set();
+window.addEventListener('keydown', (e) => { keys.add(e.key); e.preventDefault(); });
+window.addEventListener('keyup', (e) => keys.delete(e.key));
+
+let last = performance.now();
+let running = true;
+function loop(fn) {
+  function frame(now) {
+    const dt = Math.min((now - last) / 1000, 0.05);
+    last = now;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    if (fn) fn(dt);
+    if (running) requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+}
+function hud(text) {
+  const el = document.getElementById('hud');
+  el.innerHTML = text;
+}
+</script>
+</body>
+</html>
