@@ -178,7 +178,7 @@ Pour le retirer :
     launchctl unload ~/Library/LaunchAgents/com.jarvis.menubar.plist
     rm ~/Applications/JARVIS-menubar
 
-## Outils : 202, répartis en kits
+## Outils : 226, répartis en kits
 
     server/tools/index.js        coeur (systeme, fichiers, git, coordination) + selection
     server/tools/code.js         code_search, code_outline, file_patch, code_test, checkpoint, rollback
@@ -188,6 +188,8 @@ Pour le retirer :
     server/tools/kits/net.js     20 outils web (meteo, wikipedia, devises, RSS, GitHub, npm...)
     server/tools/kits/time.js    16 outils dates et fuseaux
     server/tools/kits/dev.js     15 outils git, npm, fichiers, metriques
+    server/tools/kits/gamedev.js 17 outils Blender, Unity, Unreal Engine
+    server/tools/kits/languages.js 5 outils multi-langages (22 langages detectes, execution, verification)
 
 Le modele ne recoit jamais les 202 : `selectTools` en envoie ~10-20 selon la demande
 (racines de mots, francais accepte), et `find_tools` lui permet d en decouvrir d autres.

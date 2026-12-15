@@ -12,6 +12,8 @@ import { TEXT_TOOLS } from './kits/text.js';
 import { NET_TOOLS } from './kits/net.js';
 import { TIME_TOOLS } from './kits/time.js';
 import { DEV_TOOLS } from './kits/dev.js';
+import { BLENDER_TOOLS, UNITY_TOOLS, UNREAL_TOOLS } from './kits/gamedev.js';
+import { LANGUAGE_TOOLS } from './kits/languages.js';
 import { syncOnce, syncState } from '../sync.js';
 import { listOllamaModels } from '../llm/ollama.js';
 import { listFreeModels } from '../llm/openrouter.js';
@@ -433,7 +435,7 @@ TOOLS.push({
 // --- kits d outils supplementaires, ajoutes aux outils coeur ---
 {
   const seen = new Set(TOOLS.map((t) => t.name));
-  for (const kit of [SYSTEM_TOOLS, MACOS_TOOLS, TEXT_TOOLS, NET_TOOLS, TIME_TOOLS, DEV_TOOLS]) {
+  for (const kit of [SYSTEM_TOOLS, MACOS_TOOLS, TEXT_TOOLS, NET_TOOLS, TIME_TOOLS, DEV_TOOLS, BLENDER_TOOLS, UNITY_TOOLS, UNREAL_TOOLS, LANGUAGE_TOOLS]) {
     for (const t of kit) {
       if (!seen.has(t.name)) { TOOLS.push(t); seen.add(t.name); }
     }
