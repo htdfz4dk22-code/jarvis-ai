@@ -15,19 +15,20 @@
         <span class="brand-mark">J</span>
         <span class="brand-name">JARVIS</span>
       </div>
+      <button id="btn-sidebar" class="menu-btn" title="Menu">☰</button>
     </div>
 
     <button id="btn-new" class="new-chat">
       <span class="new-plus">+</span> Nouvelle discussion
     </button>
 
-    <div class="side-label">Aujourd'hui</div>
+    <div class="side-label">Discussions</div>
     <div class="sessions" id="sessions"></div>
 
     <div class="side-bottom">
-      <button id="btn-ia" class="side-item">Choisir l'IA</button>
-      <button id="btn-agents" class="side-item">Agents</button>
-      <button id="btn-settings" class="side-item">Réglages</button>
+      <button id="btn-ia" class="side-item"><span class="ico">◈</span> Choisir l'IA</button>
+      <button id="btn-agents" class="side-item"><span class="ico">⚙</span> Agents</button>
+      <button id="btn-settings" class="side-item"><span class="ico">≡</span> Réglages</button>
       <div class="side-status">
         <span id="conn-pill" class="pill pill-dim">déconnecté</span>
         <span id="sync-pill" class="pill pill-dim">synchro</span>
@@ -38,20 +39,34 @@
   <main class="main">
     <header class="main-top">
       <span id="model-pill" class="model-name">Modèle</span>
-      <button id="btn-sidebar" class="menu-btn" title="Menu">☰</button>
+      <span id="state-label" class="state">En veille</span>
+      <span id="wake-hint" class="hint"></span>
     </header>
 
-    <div id="log" class="log"></div>
+    <div class="chat">
+      <div id="welcome" class="welcome">
+        <div class="welcome-mark">J</div>
+        <h1>Bonjour.</h1>
+        <p>Je suis JARVIS, ton assistant. Demande-moi ce que tu veux — je peux lire et écrire des fichiers, lancer des commandes, chercher sur le web, gérer tes apps.</p>
+        <div class="suggestions">
+          <button class="suggestion" data-suggest="Quelles sont les tâches ouvertes du projet ?">Les tâches ouvertes du projet</button>
+          <button class="suggestion" data-suggest="Quelle heure est-il ?">Quelle heure est-il ?</button>
+          <button class="suggestion" data-suggest="Quelle est la météo à Paris ?">La météo à Paris</button>
+          <button class="suggestion" data-suggest="Montre-moi l'état du dépôt git.">L'état du dépôt git</button>
+        </div>
+      </div>
+
+      <div id="log" class="log"></div>
+    </div>
 
     <div class="composer-wrap">
       <form id="composer" class="composer" autocomplete="off">
-        <input id="input" type="text" placeholder="Message JARVIS" autocomplete="off" />
+        <textarea id="input" rows="1" placeholder="Écris à JARVIS…" autocomplete="off"></textarea>
         <button type="button" id="btn-stop" class="round-btn" hidden title="Arrêter">■</button>
-        <button type="submit" id="btn-send" class="round-btn send" title="Envoyer">↑</button>
+        <button type="submit" id="btn-send" class="round-btn send" title="Envoyer (Entrée)">↑</button>
       </form>
       <div class="under-composer">
-        <span id="state-label" class="state">En veille</span>
-        <span id="wake-hint" class="hint"></span>
+        <span>Entrée pour envoyer · Maj+Entrée pour une nouvelle ligne</span>
       </div>
     </div>
   </main>
@@ -63,7 +78,7 @@
       <button class="tab" data-tab="permissions">Permissions</button>
       <button class="tab" data-tab="agents">Agents</button>
       <button class="tab" data-tab="tools">Outils</button>
-      <button id="drawer-close" class="tab" data-close="1">Fermer</button>
+      <button id="drawer-close" class="tab" data-close="1">✕</button>
     </div>
     <div class="drawer-body" data-panel="ia"></div>
     <div class="drawer-body" data-panel="settings" hidden></div>

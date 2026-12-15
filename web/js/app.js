@@ -55,7 +55,10 @@ function toast(message, ms = 2200) {
 /** Transforme le markdown brut d'un modele en texte presentable, sans injection HTML. */
 function renderRich(text) {
   const escaped = esc(text || '');
-  const lines = escaped.split('\n').map((line) => {
+  // blocs de code ``` ... ```
+  const withBlocks = escaped.replace(/```(?:[a-z0-9]+)?\n?([\s\S]*?)```/gi, (_, code) => '<pre>' + code.replace(/\n$/, '') + '</pre>');
+  const lines = withBlocks.split('\n').map((line) => {
+    if (line.startsWith('<pre>') || line.startsWith('</pre>')) return line;
     let out = line
       .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
       .replace(/__(.+?)__/g, '<strong>$1</strong>')
@@ -99,6 +102,11 @@ function humanError(message) {
   if (m) return m[1];
   return raw.replace(/[{}"]/g, '').replace(/\s+/g, ' ').trim().slice(0, 240) || 'erreur inconnue';
 }
+
+/* ---------------- accueil ---------------- */
+document.querySelectorAll('[data-suggest]').forEach((btn) => {
+  btn.addEventListener('click', () => sendChat(btn.getAttribute('data-suggest')));
+});
 
 /* ---------------- discussions ---------------- */
 function renderSessions(list) {
@@ -165,11 +173,19 @@ function scrollLog() { logEl.scrollTop = logEl.scrollHeight; }
 function addMessage(role, text) {
   const div = document.createElement('div');
   div.className = 'msg ' + role;
-  div.innerHTML = '<span class="msg-role">' + (role === 'user' ? 'VOUS' : 'JARVIS') + '</span><div class="msg-body"></div>';
+  div.innerHTML =
+    (role === 'assistant' ? '<span class="msg-avatar">J</span>' : '') +
+    '<div class="msg-body"></div>';
   div.querySelector('.msg-body').textContent = text;
   logEl.appendChild(div);
+  updateWelcome();
   scrollLog();
   return div;
+}
+
+function updateWelcome() {
+  const w = $('#welcome');
+  if (w) w.hidden = logEl.children.length > 0;
 }
 
 function startAssistant() {
@@ -230,6 +246,7 @@ function handleEvent(evt) {
     case 'history':
       logEl.innerHTML = '';
       (evt.messages || []).forEach((m) => addMessage(m.role, m.content));
+      updateWelcome();
       break;
 
     case 'user':
@@ -402,10 +419,25 @@ function sendChat(text) {
   socket.send({ type: 'chat', text: clean, sessionId: state.sessionId });
 }
 
+function autoGrow() {
+  inputEl.style.height = 'auto';
+  inputEl.style.height = Math.min(inputEl.scrollHeight, 200) + 'px';
+}
+
+inputEl.addEventListener('input', autoGrow);
+inputEl.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    composerEl.requestSubmit ? composerEl.requestSubmit() : composerEl.dispatchEvent(new Event('submit', { cancelable: true }));
+  }
+});
+
 composerEl.addEventListener('submit', (e) => {
   e.preventDefault();
-  const text = inputEl.value;
+  const text = inputEl.value.trim();
+  if (!text) return;
   inputEl.value = '';
+  autoGrow();
   sendChat(text);
 });
 
@@ -997,6 +1029,7 @@ btnAgents.addEventListener('click', () => toggleDrawer('agents'));
 fetch('/api/sync').then((r) => r.json()).then(renderSync).catch(() => {});
 
 loadSettings().then(() => {
+  updateWelcome();
   refreshSessions();
   renderProvidersPanel();
   renderPermissionsPanel();
