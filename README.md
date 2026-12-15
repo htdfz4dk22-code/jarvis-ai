@@ -163,6 +163,21 @@ courant de `shell_run`. Redémarrer le serveur après modification.
 Toute action sensible (shell, écriture/suppression de fichier, lancement d'app) déclenche
 une demande de confirmation dans l'UI. Rien ne s'exécute sans validation explicite.
 
+## Bouton dans la barre des menus (macOS)
+
+    bash scripts/install-menubar.sh
+
+Compile `macos/JarvisMenu.swift` et l'installe au démarrage de session : un bouton **JARVIS**
+apparaît dans la barre des menus, avec le même style que les menus du système.
+
+Menu : Ouvrir JARVIS · Serveur : en marche/arrêté · Démarrer · Redémarrer · Arrêter ·
+Dossier du projet · Journal · Quitter.
+
+Pour le retirer :
+
+    launchctl unload ~/Library/LaunchAgents/com.jarvis.menubar.plist
+    rm ~/Applications/JARVIS-menubar
+
 ## Permissions
 
 L'onglet **Permissions** (bouton Réglages) donne trois etats par outil : Autoriser, Demander, Interdire.
