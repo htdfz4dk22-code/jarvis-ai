@@ -178,6 +178,20 @@ Pour le retirer :
     launchctl unload ~/Library/LaunchAgents/com.jarvis.menubar.plist
     rm ~/Applications/JARVIS-menubar
 
+## Outils : 202, répartis en kits
+
+    server/tools/index.js        coeur (systeme, fichiers, git, coordination) + selection
+    server/tools/code.js         code_search, code_outline, file_patch, code_test, checkpoint, rollback
+    server/tools/kits/systems.js 40 outils machine (batterie, disque, reseau, ports, wifi, veille...)
+    server/tools/kits/macos.js   38 outils applications, musique, notes, calendrier, contacts, captures
+    server/tools/kits/text.js    35 outils texte, encodage, regex, JSON, CSV, diff
+    server/tools/kits/net.js     20 outils web (meteo, wikipedia, devises, RSS, GitHub, npm...)
+    server/tools/kits/time.js    16 outils dates et fuseaux
+    server/tools/kits/dev.js     15 outils git, npm, fichiers, metriques
+
+Le modele ne recoit jamais les 202 : `selectTools` en envoie ~10-20 selon la demande
+(racines de mots, francais accepte), et `find_tools` lui permet d en decouvrir d autres.
+
 ## Permissions
 
 L'onglet **Permissions** (bouton Réglages) donne trois etats par outil : Autoriser, Demander, Interdire.

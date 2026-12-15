@@ -31,7 +31,7 @@ Serveur -> client : `ready`, `history`, `user`, `status`, `model`, `fallback`,
 `delta`, `tool_call`, `tool_result`, `approval_request`, `approval_timeout`,
 `usage`, `done`, `pair`, `cancelled`, `error`.
 
-## Outils (40)
+## Outils (202, en kits)
 
 Systeme : `shell_run`, `app_open`, `app_quit`, `app_list`, `app_running`,
 `file_read`, `file_list`, `file_write`, `file_move`, `file_delete`,

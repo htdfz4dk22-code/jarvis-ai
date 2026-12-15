@@ -6,6 +6,12 @@ import * as collab from './collab.js';
 import { projectDigest } from '../memory/project.js';
 import { envCheck } from './setup.js';
 import * as code from './code.js';
+import { SYSTEM_TOOLS } from './kits/systems.js';
+import { MACOS_TOOLS } from './kits/macos.js';
+import { TEXT_TOOLS } from './kits/text.js';
+import { NET_TOOLS } from './kits/net.js';
+import { TIME_TOOLS } from './kits/time.js';
+import { DEV_TOOLS } from './kits/dev.js';
 import { syncOnce, syncState } from '../sync.js';
 import { listOllamaModels } from '../llm/ollama.js';
 import { listFreeModels } from '../llm/openrouter.js';
@@ -406,6 +412,34 @@ export const TOOLS = [
 ];
 
 
+// --- recherche d outils : le modele peut decouvrir ce qui n a pas ete preselectionne ---
+TOOLS.push({
+  name: 'find_tools',
+  description: 'Cherche parmi tous les outils disponibles ceux qui correspondent a une besoin decrit en francais.',
+  sensitive: false,
+  parameters: { type: 'object', properties: { need: str('Ce que tu veux faire') }, required: ['need'] },
+  handler: async ({ need }) => {
+    const stem = (w) => w.slice(0, 5);
+    const words = new Set(tokens(need).map(stem));
+    const hits = TOOL_INDEX.map((e) => {
+      let score = 0;
+      for (const w of e.words) if (words.has(w)) score += 1;
+      return { name: e.name, description: e.tool.description, score };
+    }).filter((x) => x.score > 0).sort((a, b) => b.score - a.score).slice(0, 12);
+    return { matches: hits.map(({ name, description }) => ({ name, description })) };
+  },
+});
+
+// --- kits d outils supplementaires, ajoutes aux outils coeur ---
+{
+  const seen = new Set(TOOLS.map((t) => t.name));
+  for (const kit of [SYSTEM_TOOLS, MACOS_TOOLS, TEXT_TOOLS, NET_TOOLS, TIME_TOOLS, DEV_TOOLS]) {
+    for (const t of kit) {
+      if (!seen.has(t.name)) { TOOLS.push(t); seen.add(t.name); }
+    }
+  }
+}
+
 const STOPWORDS = new Set('le la les un une des du de et ou a au aux en dans pour par sur avec sans ce cet cette ces il elle ils elles je tu nous vous on est sont avoir mon ma mes ton ta tes son sa ses que qui quoi dont ne pas plus moins tres aussi mais donc car si comme quand alors leur leurs notre votre se sauf sous vers chez entre depuis pendant avant apres tout tous toute toutes autre autres meme encore deja ici the a an and or of to in on for with without this that is are was be i you he she it we they my your not no do does did so but if then than as at by from'.split(/\s+/));
 
 function tokens(text) {
@@ -419,9 +453,12 @@ function tokens(text) {
 
 const CORE_TOOLS = ['notify', 'memory_save', 'project_digest', 'task_list', 'git_status'];
 
+// racine grossiere a 5 lettres : "convertir" et "convertit" se rejoignent
+const stem = (w) => w.slice(0, 5);
+
 const TOOL_INDEX = TOOLS.map((t) => ({
   tool: t,
-  words: new Set(tokens(t.name + ' ' + t.description + ' ' + Object.keys(t.parameters?.properties || {}).join(' '))),
+  words: new Set(tokens(t.name + ' ' + t.description + ' ' + Object.keys(t.parameters?.properties || {}).join(' ')).map(stem)),
   name: t.name,
 }));
 
@@ -441,7 +478,7 @@ const FILLERS = ['file_read', 'shell_run', 'web_search', 'sync_now'];
  * Retourne aussi le detail du score pour le diagnostic.
  */
 export function selectToolsDetailed(query, budget = 20) {
-  const q = new Set(tokens(query));
+  const q = new Set(tokens(query).map(stem));
   const scored = TOOL_INDEX
     .map((entry) => {
       let score = 0;
@@ -477,6 +514,7 @@ export function selectTools(query, budget = 20) {
 }
 
 const BY_NAME = new Map(TOOLS.map((t) => [t.name, t]));
+
 
 /**
  * Execute un outil. ctx = { agent, approve(tool, args) -> Promise<boolean> }

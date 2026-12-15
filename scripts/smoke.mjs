@@ -13,7 +13,7 @@ function check(label, ok, detail) {
 }
 
 const schemas = toolSchemas();
-check('outils enregistres (' + schemas.length + ')', schemas.length >= 30);
+check('outils enregistres (' + schemas.length + ')', schemas.length >= 150);
 check('chaque outil a une description', schemas.every((s) => s.function.description && s.function.parameters));
 
 const denied = await executeTool('shell_run', { command: 'sudo rm -rf /' }, ctx);
