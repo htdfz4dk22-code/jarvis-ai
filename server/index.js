@@ -42,6 +42,47 @@ const basePort = Number(process.env.PORT) || 7788;
 for (const d of [PATHS.state, PATHS.sessions, PATHS.locks, PATHS.reviews, path.join(PATHS.state, 'tts')]) ensureDir(d);
 
 app.use(express.json({ limit: '4mb' }));
+
+/* --- acces depuis une autre origine (coque Base 44, page distante) --- */
+function localOrigin(req) {
+  const origin = req.headers.origin;
+  if (!origin) return true;
+  try {
+    const u = new URL(origin);
+    return u.host === req.headers.host || u.hostname === 'localhost' || u.hostname === '127.0.0.1';
+  } catch { return false; }
+}
+
+function currentToken() {
+  const settings = getSettings();
+  if (!settings.security) settings.security = { token: '', allowOrigins: [] };
+  if (!settings.security.token) {
+    settings.security.token = Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2);
+    saveSettings({ security: settings.security });
+  }
+  return settings.security.token;
+}
+
+app.use((req, res, next) => {
+  const origin = req.headers.origin;
+  const allowed = getSettings().security?.allowOrigins || [];
+  const originOk = origin && (allowed.includes('*') || allowed.includes(origin));
+  if (originOk) {
+    res.setHeader('Access-Control-Allow-Origin', origin);
+    res.setHeader('Vary', 'Origin');
+    res.setHeader('Access-Control-Allow-Headers', 'content-type, x-jarvis-token');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, DELETE, OPTIONS');
+  }
+  if (req.method === 'OPTIONS') return res.sendStatus(204);
+
+  if (localOrigin(req)) return next();
+  // hors origine locale : jeton obligatoire
+  const token = currentToken();
+  const given = req.headers['x-jarvis-token'] || req.query.token;
+  if (given !== token) return res.status(401).json({ error: 'jeton requis (x-jarvis-token)' });
+  if (!originOk) return res.status(403).json({ error: 'origine non autorisee : ' + (origin || '?') + ' — ajoute-la dans security.allowOrigins' });
+  return next();
+});
 app.use(express.static(path.join(ROOT, 'web')));
 app.use('/tts', express.static(path.join(PATHS.state, 'tts')));
 
@@ -116,6 +157,21 @@ function providerState() {
     };
   });
 }
+
+app.get('/api/security', (_req, res) => {
+  const s = getSettings().security || {};
+  res.json({ token: currentToken(), allowOrigins: s.allowOrigins || [] });
+});
+
+app.post('/api/security', (req, res) => {
+  const { allowOrigins, token } = req.body || {};
+  saveSettings({ security: {
+    ...(getSettings().security || {}),
+    ...(Array.isArray(allowOrigins) ? { allowOrigins } : {}),
+    ...(token ? { token: String(token) } : {}),
+  } });
+  res.json(getSettings().security);
+});
 
 app.get('/api/mcp', (_req, res) => res.json(mcpStatus()));
 
@@ -268,7 +324,18 @@ function send(ws, payload) {
   }
 }
 
-wss.on('connection', (ws) => {
+wss.on('connection', (ws, req) => {
+  const origin = req.headers.origin;
+  if (origin) {
+    const allowed = getSettings().security?.allowOrigins || [];
+    const sameHost = (() => { try { return new URL(origin).host === req.headers.host; } catch { return false; } })();
+    const url = new URL(req.url, 'http://localhost');
+    const token = url.searchParams.get('token');
+    if (!sameHost) {
+      if (token !== currentToken()) return ws.close(1008, 'jeton requis');
+      if (!allowed.includes('*') && !allowed.includes(origin)) return ws.close(1008, 'origine non autorisee');
+    }
+  }
   ws.sessionId = 'main';
   ws.agent = 'agentA';
   send(ws, { type: 'ready', models: listModels() });

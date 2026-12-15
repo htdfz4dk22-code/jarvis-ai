@@ -117,6 +117,7 @@ const DEFAULTS = {
   freeOnly: true,
   perf: { profile: 'balanced' },
   routing: { enabled: true, general: 'groq', hard: 'gemini', code: 'nvidia' },
+  security: { token: '', allowOrigins: [] },
   agents: { dev: 'deepseek-chat', auditor: 'deepseek-reasoner' },
   tools: { autoApproveSafe: true, autoApproveSensitive: false, shellTimeoutMs: 60000 },
   // Par outil : 'ask' (demander), 'allow' (autoriser sans demander), 'deny' (interdire)

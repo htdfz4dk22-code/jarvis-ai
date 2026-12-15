@@ -218,6 +218,16 @@ Prerequis par editeur :
 - **Unity** : paquet `CoplayDev/unity-mcp` via Package Manager, puis *Window > MCP for Unity*.
 - **Unreal** : plugin `ChiR24/Unreal_mcp` (EngineWire), serveur TypeScript a lancer.
 
+## Interface distante (Base 44, autre page web)
+
+Depuis une autre origine (ex : une app hebergee), JARVIS exige un jeton :
+
+    GET  /api/security          -> { token, allowOrigins }
+    POST /api/security          -> { allowOrigins: ["https://mon-app.base44.app"] }
+
+Le jeton se passe en en-tete `x-jarvis-token` (HTTP) ou en `?token=` (WebSocket).
+Sans jeton : 401. Avec jeton mais origine non autorisee : 403. En localhost : rien n est demande.
+
 ## Permissions
 
 L'onglet **Permissions** (bouton Réglages) donne trois etats par outil : Autoriser, Demander, Interdire.
