@@ -178,7 +178,7 @@ Pour le retirer :
     launchctl unload ~/Library/LaunchAgents/com.jarvis.menubar.plist
     rm ~/Applications/JARVIS-menubar
 
-## Outils : 226, répartis en kits
+## Outils : 236, répartis en kits
 
     server/tools/index.js        coeur (systeme, fichiers, git, coordination) + selection
     server/tools/code.js         code_search, code_outline, file_patch, code_test, checkpoint, rollback
@@ -190,6 +190,25 @@ Pour le retirer :
     server/tools/kits/dev.js     15 outils git, npm, fichiers, metriques
     server/tools/kits/gamedev.js 17 outils Blender, Unity, Unreal Engine
     server/tools/kits/languages.js 5 outils multi-langages (22 langages detectes, execution, verification)
+
+### Recherche web (`web_search`, `web_fetch`, `web_read`)
+
+JARVIS sait aller sur le web :
+
+- **`web_search`** : recherche et renvoie titres + URLs + extraits. Priorité :
+  **Brave Search** (si clé) → **DuckDuckGo Instant Answer** (factuel, sans clé) →
+  **Wikipédia** (toujours disponible).
+- **`web_fetch`** / **`web_read`** : télécharge une page et en extrait le texte lisible.
+
+Pour une vraie recherche web complète (requêtes techniques, actualités, tout sujet
+non encyclopédique), ajoute une clé **Brave Search gratuite** :
+
+1. Va sur **https://brave.com/search/api/** et crée un compte (gratuit, pas de carte).
+2. Choisis le plan **Free** (2000 requêtes/mois).
+3. Copie la clé, et ajoute-la dans `.env` : `BRAVE_API_KEY=<clé>`, ou via l onglet IA.
+
+Sans clé, JARVIS répond quand même sur les sujets factuels via DuckDuckGo et Wikipédia,
+mais pas sur l actualité ni les recherches techniques pointues.
 
 Le modele ne recoit jamais les 202 : `selectTools` en envoie ~10-20 selon la demande
 (racines de mots, francais accepte), et `find_tools` lui permet d en decouvrir d autres.

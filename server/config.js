@@ -90,6 +90,7 @@ export const PROVIDERS = {
   anthropic:  { label: 'Anthropic Claude', baseUrl: 'https://api.anthropic.com/v1', apiKeyEnv: 'ANTHROPIC_API_KEY' },
   cerebras:   { label: 'Cerebras',        baseUrl: 'https://api.cerebras.ai/v1',     apiKeyEnv: 'CEREBRAS_API_KEY' },
   nvidia:     { label: 'NVIDIA NIM',      baseUrl: 'https://integrate.api.nvidia.com/v1', apiKeyEnv: 'NVIDIA_API_KEY' },
+  brave:      { label: 'Brave Search',     baseUrl: 'https://api.search.brave.com/res/v1', apiKeyEnv: 'BRAVE_API_KEY', searchOnly: true },
 };
 
 export const DEFAULT_PERSONALITY = [

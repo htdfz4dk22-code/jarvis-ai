@@ -175,30 +175,58 @@ export async function webFetch({ url, maxChars }) {
 
 export async function webSearch({ query, limit }) {
   const n = Math.min(Number(limit) || 6, 10);
-  const res = await fetch('https://html.duckduckgo.com/html/', {
-    method: 'POST',
-    headers: {
-      'content-type': 'application/x-www-form-urlencoded',
-      'user-agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/126 Safari/537.36',
-    },
-    body: 'q=' + encodeURIComponent(query),
-  });
-  const html = await res.text();
-  const results = [];
-  const re = /<a[^>]+class="[^"]*result__a[^"]*"[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>([\s\S]{0,600}?)(?=<a[^>]+class="[^"]*result__a|$)/g;
-  let m;
-  while ((m = re.exec(html)) && results.length < n) {
-    let href = m[1];
-    const uddg = /uddg=([^&]+)/.exec(href);
-    if (uddg) href = decodeURIComponent(uddg[1]);
-    const snippet = /class="[^"]*result__snippet[^"]*"[^>]*>([\s\S]*?)<\/a>/.exec(m[3]);
-    results.push({
-      title: stripHtml(m[2]),
-      url: href,
-      snippet: snippet ? stripHtml(snippet[1]) : '',
-    });
+  const q = String(query || '').trim();
+  if (!q) return { query, results: [] };
+
+  // 1) Brave Search (gratuit 2000/mois si clé BRAVE_API_KEY)
+  let bk = '';
+  try { bk = (await import('./config.js')).apiKeyFor('brave'); } catch { bk = process.env.BRAVE_API_KEY || ''; }
+  if (bk) {
+    try {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 12000);
+      const res = await fetch('https://api.search.brave.com/res/v1/web/search?q=' + encodeURIComponent(q) + '&count=' + n, {
+        headers: { 'x-subscription-token': bk, 'accept': 'application/json', 'user-agent': 'JARVIS/1.0' },
+        signal: ctrl.signal,
+      });
+      clearTimeout(timer);
+      if (res.ok) {
+        const d = await res.json();
+        const results = (d.web?.results || []).map((r) => ({ title: r.title, url: r.url, snippet: stripHtml(r.description || '') }));
+        if (results.length) return { query, results, engine: 'brave' };
+      }
+    } catch { /* repli */ }
   }
-  return { query, results };
+
+  // 2) DuckDuckGo Instant Answer (factuel, sans clé)
+  try {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 12000);
+    const res = await fetch('https://api.duckduckgo.com/?q=' + encodeURIComponent(q) + '&format=json&no_html=1&skip_disambig=1&t=jarvis', { signal: ctrl.signal, headers: { 'user-agent': 'JARVIS/1.0' } });
+    clearTimeout(timer);
+    if (res.ok) {
+      const d = await res.json();
+      const out = [];
+      if (d.AbstractText) out.push({ title: d.Heading || q, url: d.AbstractURL || '', snippet: d.AbstractText });
+      for (const t of (d.RelatedTopics || []).slice(0, n - 1)) {
+        if (t.Text) out.push({ title: (t.Text || '').split(' - ')[0], url: t.FirstURL || '', snippet: t.Text });
+        else if (t.Topics) for (const s of t.Topics.slice(0, 2)) if (s.Text) out.push({ title: s.Text.split(' - ')[0], url: s.FirstURL || '', snippet: s.Text });
+      }
+      if (out.length) return { query, results: out.slice(0, n), engine: 'ddg-instant' };
+    }
+  } catch { /* repli */ }
+
+  // 3) Wikipédia (toujours disponible)
+  try {
+    const r = await fetch('https://fr.wikipedia.org/w/api.php?action=query&list=search&format=json&srlimit=' + n + '&srsearch=' + encodeURIComponent(q), { headers: { 'user-agent': 'Mozilla/5.0' } });
+    if (r.ok) {
+      const d = await r.json();
+      const results = (d.query?.search || []).map((x) => ({ title: x.title, url: 'https://fr.wikipedia.org/wiki/' + encodeURIComponent(x.title.replace(/ /g, '_')), snippet: stripHtml(x.snippet || '') }));
+      if (results.length) return { query, results, engine: 'wikipedia' };
+    }
+  } catch { /* vide */ }
+
+  return { query, results: [], engine: 'none' };
 }
 
 /* ---------- systeme ---------- */

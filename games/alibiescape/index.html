@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<title>Évasion de la Prison - Mini Jeu</title>
+<style>
+    body,html{margin:0;padding:0;background:#f0f8ff;font-family:sans-serif;overflow:hidden;}
+    #ui{
+        position:absolute;top:10px;left:10px;color:#333;
+        font-size:18px;z-index:10;
+    }
+    canvas{background:#e0f7fa;display:block;margin:0 auto;}
+</style>
+</head>
+<body>
+<div id="ui">
+    Temps: <span id="time">0.00</span>s &nbsp;|&nbsp; Score: <span id="score">0</span>
+</div>
+<canvas id="game" width="800" height="600"></canvas>
+<script>
+(() => {
+    const canvas = document.getElementById('game');
+    const ctx = canvas.getContext('2d');
+    const TILE = 40;
+    const ROWS = canvas.height / TILE;
+    const COLS = canvas.width / TILE;
+
+    // 0 = sol, 1 = mur, 2 = porte (fermee), 3 = sortie
+    const map = [
+        [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
+        [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,3,1],
+        [1,0,1,1,1,0,1,1,1,1,1,0,1,1,1,0,1,1,1,1],
+        [1,0,1,2,1,0,1,0,0,0,1,0,1,0,1,0,1,0,0,1],
+        [1,0,1,0,1,0,1,0,1,0,1,0,1,0,1,0,1,0,1,1],
+        [1,0,1,0,0,0,0,0,1,0,0,0,0,0,1,0,0,0,1,1],
+        [1,0,1,1,1,1,1,0,1,1,1,1,1,0,1,1,1,0,1,1],
+        [1,0,0,0,0,0,1,0,0,0,0,0,1,0,0,0,1,0,0,1],
+        [1,1,1,1,1,0,1,1,1,1,1,0,1,1,1,0,1,1,0,1],
+        [1,0,0,0,1,0,0,0,0,0,1,0,0,0,1,0,0,0,0,1],
+        [1,0,1,0,1,1,1,1,1,0,1,1,1,0,1,1,1,1,0,1],
+        [1,0,1,0,0,0,0,0,1,0,0,0,1,0,0,0,0,1,0,1],
+        [1,0,1,1,1,1,1,0,1,1,1,0,1,1,1,1,0,1,0,1],
+        [1,0,0,0,0,0,1,0,0,0,1,0,0,0,0,0,0,1,0,1],
+        [1,1,1,1,1,0,1,1,1,0,1,1,1,1,1,1,1,1,0,1],
+        [1,0,0,0,1,0,0,0,1,0,0,0,0,0,0,0,0,0,0,1],
+        [1,0,1,0,1,1,1,0,1,1,1,1,1,1,1,1,1,1,1,1],
+        [1,0,1,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,1],
+        [1,0,1,1,1,0,1,1,1,1,1,1,1,1,1,1,1,1,0,1],
+        [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+        [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
+    ];
+
+    const player = {x:1, y:1, w:28, h:28, speed:2, color:'#ffab00'};
+    const guards = [
+        {x:5, y:3, w:28, h:28, dir:1, range:4, speed:1.5, color:'#d32f2f', axis:'x'},
+        {x:12, y:7, w:28, h:28, dir:-1, range:5, speed:1.2, color:'#d32f2f', axis:'y'},
+    ];
+    const keys = {};
+    let startTime = null;
+    let elapsed = 0;
+    let gameOver = false;
+
+    // Input
+    window.addEventListener('keydown',e=>{keys[e.key]=true;});
+    window.addEventListener('keyup',e=>{keys[e.key]=false;});
+    window.addEventListener('blur',()=>{for(let k in keys)keys[k]=false;});
+
+    // Interaction
+    window.addEventListener('keydown',e=>{
+        if(e.code==='Space'){
+            const tx = Math.round(player.x);
+            const ty = Math.round(player.y);
+            const dirs=[[0,0],[1,0],[-1,0],[0,1],[0,-1]];
+            for(let d of dirs){
+                const nx=tx+d[0], ny=ty+d[1];
+                if(map[ny] && map[ny][nx]===2){
+                    map[ny][nx]=0; // ouvre la porte
+                }
+            }
+        }
+    });
+
+    function rectCollides(ax,ay,aw,ah,bx,by,bw,bh){
+        return ax<bx+bw && ax+aw>bx && ay<by+bh && ay+ah>by;
+    }
+
+    function canMove(nx,ny){
+        const tx = Math.floor((nx+player.w/2)/TILE);
+        const ty = Math.floor((ny+player.h/2)/TILE);
+        if(tx<0||ty<0||tx>=COLS||ty>=ROWS) return false;
+        const tile = map[ty][tx];
+        return tile===0||tile===2||tile===3;
+    }
+
+    function update(dt){
+        if(gameOver) return;
+        // player movement
+        let dx=0, dy=0;
+        if(keys['ArrowLeft'])dx=-player.speed;
+        if(keys['ArrowRight'])dx+=player.speed;
+        if(keys['ArrowUp'])dy=-player.speed;
+        if(keys['ArrowDown'])dy+=player.speed;
+
+        const newX = player.x + dx;
+        const newY = player.y + dy;
+        if(canMove(newX, player.y)) player.x = newX;
+        if(canMove(player.x, newY)) player.y = newY;
+
+        // guard movement
+        for(let g of guards){
+            if(g.axis==='x'){
+                g.x += g.dir * g.speed * dt/16;
+                const base = Math.round(g.startX||g.x);
+                if(Math.abs(g.x - base) > g.range) g.dir*=-1;
+            }else{
+                g.y += g.dir * g.speed * dt/16;
+                const base = Math.round(g.startY||g.y);
+                if(Math.abs(g.y - base) > g.range) g.dir*=-1;
+            }
+        }
+
+        // collision guard-player
+        for(let g of guards){
+            if(rectCollides(player.x,player.y,player.w,player.h,
+                g.x,g.y,g.w,g.h)){
+                // reset player
+                player.x=1;player.y=1;
+                startTime = performance.now(); // reset timer
+            }
+        }
+
+        // check exit
+        const tx = Math.floor((player.x+player.w/2)/TILE);
+        const ty = Math.floor((player.y+player.h/2)/TILE);
+        if(map[ty][tx]===3){
+            gameOver=true;
+            const finalScore = Math.max(0, Math.round(1000 - elapsed*10));
+            document.getElementById('score').textContent = finalScore;
+            alert('Évasion réussie !\nTemps: '+elapsed.toFixed(2)+'s\nScore: '+finalScore);
+        }
+    }
+
+    function draw(){
+        ctx.clearRect(0,0,canvas.width,canvas.height);
+        // draw map
+        for(let y=0;y<ROWS;y++){
+            for(let x=0;x<COLS;x++){
+                const tile = map[y][x];
+                if(tile===1){
+                    ctx.fillStyle='#90a4ae';
+                    ctx.fillRect(x*TILE,y*TILE,TILE,TILE);
+                }else if(tile===2){
+                    ctx.fillStyle='#ffcc80';
+                    ctx.fillRect(x*TILE,y*TILE,TILE,TILE);
+                }else if(tile===3){
+                    ctx.fillStyle='#a5d6a7';
+                    ctx.fillRect(x*TILE,y*TILE,TILE,TILE);
+                }
+            }
+        }
+        // draw guards
+        for(let g of guards){
+            ctx.fillStyle=g.color;
+            ctx.fillRect(g.x, g.y, g.w, g.h);
+        }
+        // draw player
+        ctx.fillStyle=player.color;
+        ctx.fillRect(player.x, player.y, player.w, player.h);
+    }
+
+    function loop(timestamp){
+        if(!startTime) startTime=timestamp;
+        const dt = timestamp - (window.lastTimestamp||timestamp);
+        elapsed = (timestamp - startTime)/1000;
+        document.getElementById('time').textContent = elapsed.toFixed(2);
+        update(dt);
+        draw();
+        window.lastTimestamp=timestamp;
+        if(!gameOver) requestAnimationFrame(loop);
+    }
+
+    // init guard start positions
+    guards.forEach(g=>{g.startX=g.x;g.startY=g.y;});
+
+    requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

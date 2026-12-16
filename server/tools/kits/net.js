@@ -1,4 +1,5 @@
 import { tool, sh, S, N } from './helpers.js';
+import { apiKeyFor } from '../../config.js';
 
 async function getJson(url, timeoutMs = 12000) {
   const ctrl = new AbortController();
@@ -16,7 +17,71 @@ async function getJson(url, timeoutMs = 12000) {
 
 function stripHtml(html) {
   return String(html).replace(/<script[\s\S]*?<\/script>/gi, ' ').replace(/<style[\s\S]*?<\/style>/gi, ' ')
-    .replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+    .replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/\s+/g, ' ').trim();
+}
+
+/** Clé Brave Search : BRAVE_API_KEY dans .env ou secrets.json (gratuite, 2000 req/mois). */
+function braveKey() {
+  return (apiKeyFor('brave') || '').trim();
+}
+
+/**
+ * Recherche web : Brave si clé présente, sinon repli DuckDuckGo Instant Answer + Wikipédia.
+ * Retourne { results, engine }.
+ */
+async function webSearch(query, count = 8) {
+  const q = String(query || '').trim();
+  if (!q) return { results: [], engine: 'none' };
+
+  // 1) Brave Search (meilleure qualité, gratuit 2000/mois)
+  const bk = braveKey();
+  if (bk) {
+    try {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 12000);
+      const res = await fetch('https://api.search.brave.com/res/v1/web/search?q=' + encodeURIComponent(q) + '&count=' + Math.min(count || 8, 10), {
+        headers: { 'x-subscription-token': bk, 'accept': 'application/json', 'accept-encoding': 'gzip', 'user-agent': 'JARVIS/1.0' },
+        signal: ctrl.signal,
+      });
+      clearTimeout(timer);
+      if (res.ok) {
+        const d = await res.json();
+        const results = (d.web?.results || []).map((r) => ({ title: r.title, url: r.url, description: stripHtml(r.description || '') }));
+        if (results.length) return { results, engine: 'brave' };
+      } else if (res.status === 401 || res.status === 403) {
+        return { results: [], engine: 'brave', error: 'Clé Brave invalide (vérifie BRAVE_API_KEY)' };
+      }
+    } catch { /* repli */ }
+  }
+
+  // 2) DuckDuckGo Instant Answer (factuel, sans clé)
+  try {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 12000);
+    const res = await fetch('https://api.duckduckgo.com/?q=' + encodeURIComponent(q) + '&format=json&no_html=1&skip_disambig=1&t=jarvis', { signal: ctrl.signal, headers: { 'user-agent': 'JARVIS/1.0' } });
+    clearTimeout(timer);
+    if (res.ok) {
+      const d = await res.json();
+      const out = [];
+      if (d.AbstractText) out.push({ title: d.Heading || q, url: d.AbstractURL || '', description: d.AbstractText, source: 'instant-answer' });
+      for (const t of (d.RelatedTopics || []).slice(0, count - 1)) {
+        if (t.Text) out.push({ title: (t.Text || '').split(' - ')[0], url: t.FirstURL || '', description: t.Text, source: 'topic' });
+        else if (t.Topics) for (const s of t.Topics.slice(0, 2)) if (s.Text) out.push({ title: s.Text.split(' - ')[0], url: s.FirstURL || '', description: s.Text, source: 'topic' });
+      }
+      if (out.length) return { results: out.slice(0, count), engine: 'ddg-instant' };
+    }
+  } catch { /* repli */ }
+
+  // 3) Wikipédia (toujours disponible)
+  try {
+    const r = await getJson('https://fr.wikipedia.org/w/api.php?action=query&list=search&format=json&srlimit=' + count + '&srsearch=' + encodeURIComponent(q));
+    if (r.ok) {
+      const results = (r.data?.query?.search || []).map((x) => ({ title: x.title, url: 'https://fr.wikipedia.org/wiki/' + encodeURIComponent(x.title.replace(/ /g, '_')), description: stripHtml(x.snippet || ''), source: 'wikipedia' }));
+      if (results.length) return { results, engine: 'wikipedia' };
+    }
+  } catch { /* vide */ }
+
+  return { results: [], engine: 'none' };
 }
 
 /** Web et API publiques. */

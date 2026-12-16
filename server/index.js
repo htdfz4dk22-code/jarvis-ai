@@ -87,6 +87,7 @@ app.use((req, res, next) => {
 app.use(express.static(path.join(ROOT, 'web')));
 app.use('/tts', express.static(path.join(PATHS.state, 'tts')));
 app.use('/games', express.static(games.GAMES_DIR));
+app.use('/media', express.static(path.join(PATHS.state, 'media')));
 
 /* ---------------------- REST ---------------------- */
 

@@ -16,6 +16,7 @@ import { BLENDER_TOOLS, UNITY_TOOLS, UNREAL_TOOLS } from './kits/gamedev.js';
 import { LANGUAGE_TOOLS } from './kits/languages.js';
 import { GAME_TOOLS } from './kits/gamebuild.js';
 import * as games from './games.js';
+import { imageGenerate, videoGenerate, listImages } from './media.js';
 import { syncOnce, syncState } from '../sync.js';
 import { listOllamaModels } from '../llm/ollama.js';
 import { listFreeModels } from '../llm/openrouter.js';
@@ -127,7 +128,7 @@ export const TOOLS = [
   },
   {
     name: 'web_search',
-    description: 'Recherche sur le web (DuckDuckGo) et retourne titres, URLs et extraits.',
+    description: 'Recherche sur le web (Brave si clé, sinon DuckDuckGo Instant Answer + Wikipédia) et retourne titres, URLs et extraits.',
     sensitive: false,
     parameters: { type: 'object', properties: { query: str('Requete'), limit: num('Nombre de resultats') }, required: ['query'] },
     handler: S.webSearch,
@@ -347,6 +348,40 @@ export const TOOLS = [
     sensitive: false,
     parameters: { type: 'object', properties: {} },
     handler: async () => ({ games: games.listGames() }),
+  },
+  {
+    name: 'image_generate',
+    description: 'Genere une image a partir d une description en francais et la sauvegarde dans .jarvis/media/.',
+    sensitive: true,
+    parameters: {
+      type: 'object',
+      properties: {
+        prompt: str('Description de l image'),
+        model: str('Modele image (defaut gemini-3.1-flash-image)'),
+        aspectRatio: str('1:1, 16:9, 9:16, 4:3 ou 3:4'),
+        output: str('Chemin de sortie (optionnel)'),
+      },
+      required: ['prompt'],
+    },
+    handler: imageGenerate,
+  },
+  {
+    name: 'video_generate',
+    description: 'Genere une video : anime une image generee (effet Ken Burns) via ffmpeg. Pour une vraie generation video, il faut une cle Veo ou Replicate.',
+    sensitive: true,
+    parameters: {
+      type: 'object',
+      properties: { prompt: str('Description de la scene'), seconds: num('Duree (defaut 4, max 10)'), output: str('Chemin de sortie') },
+      required: ['prompt'],
+    },
+    handler: videoGenerate,
+  },
+  {
+    name: 'image_list',
+    description: 'Liste les images et videos generees par JARVIS.',
+    sensitive: false,
+    parameters: { type: 'object', properties: {} },
+    handler: async () => ({ media: listImages() }),
   },
   {
     name: 'project_digest',
